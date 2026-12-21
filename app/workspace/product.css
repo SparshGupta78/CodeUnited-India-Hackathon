@@ -1,0 +1,218 @@
+.workspace > .loading-page {
+  min-height: calc(100svh - 58px);
+}
+.workspace .workspace-links {
+  gap: 20px;
+}
+.workspace-links .text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+.dashboard > .crumbs,
+.composer-shell > .crumbs,
+.account-crumb {
+  padding-top: 20px;
+}
+.dashboard .dashboard-head {
+  padding-top: clamp(24px, 4vh, 54px);
+}
+.account-crumb,
+.composer-shell > .crumbs {
+  width: min(1100px, 89%);
+  margin: auto;
+}
+.account-crumb {
+  max-width: 1000px;
+}
+.account-crumb + .auth-page,
+.compose.composer {
+  min-height: calc(100svh - 112px);
+  padding-block: 36px 66px;
+}
+.workspace:has(.auth-page),
+.composer-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.workspace:has(.auth-page) {
+  background:
+    radial-gradient(ellipse at 10% 95%, #25636a45, transparent 60%),
+    radial-gradient(ellipse at 75% 0, #7d421b26, transparent 53%), #0a0c0e;
+}
+.workspace:has(.register) {
+  background:
+    radial-gradient(ellipse at 5% 20%, #994e1b45, transparent 54%),
+    radial-gradient(ellipse at 98% 86%, #357d842b, transparent 60%), #0a0c0e;
+}
+.auth-art,
+.composer-shell:before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.auth-art {
+  background:
+    linear-gradient(#ffffff08 1px, transparent 1px),
+    linear-gradient(to right, #ffffff08 1px, transparent 1px);
+  background-size: 50px 50px;
+  mask-image: linear-gradient(145deg, #000, transparent 89%);
+}
+.auth-art span {
+  position: absolute;
+  left: -9vw;
+  bottom: -26vw;
+  width: 47vw;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  border: 1px solid #6dbdca50;
+}
+.register .auth-art span {
+  bottom: auto;
+  top: -24vw;
+  left: -14vw;
+  border-radius: 50%;
+  width: 53vw;
+  height: 38vw;
+  border-color: #f3a9653d;
+}
+.auth-page .compose-right {
+  background: linear-gradient(135deg, #191d22, #101316);
+  box-shadow: 0 45px 70px #0003;
+}
+.auth-switch a:hover {
+  text-decoration: underline;
+}
+.composer-shell {
+  background: radial-gradient(ellipse at 0 15%, #1b51542e, transparent 56%);
+}
+.composer-shell:before {
+  content: "";
+  background: radial-gradient(#b6e0e024 1px, transparent 1.25px) 0 0/20px 20px;
+  mask-image: linear-gradient(150deg, black, transparent 45%);
+}
+.composer .compose-right {
+  box-shadow: 0 30px 60px #0003;
+}
+.empty-projects {
+  background: radial-gradient(ellipse at 50% 0%, #31717736, transparent 70%), #0e1114;
+}
+.empty-projects:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#a4bdc32b 1px, transparent 1.3px) 0 0/16px 16px;
+  mask-image: linear-gradient(black, transparent 67%);
+}
+.empty-art {
+  position: relative;
+  width: 52px;
+  height: 62px;
+  margin: 4px 0 10px;
+}
+.empty-art > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  border: 1px solid #547377;
+  background: #19282c;
+  transform-origin: bottom;
+}
+.empty-art i:first-child {
+  transform: translateX(-12px) rotate(-19deg);
+}
+.empty-art i:nth-child(2) {
+  transform: translateX(12px) rotate(19deg);
+}
+.empty-art > div {
+  display: grid;
+  place-items: center;
+  border-color: #83a3a7;
+  background: linear-gradient(#263f44, #182327);
+  color: var(--ink);
+  transform: translateY(-6px);
+  box-shadow: 0 8px 13px #0004;
+}
+.save-row {
+  gap: 18px;
+}
+.save-row > [role="status"] {
+  flex-shrink: 0;
+}
+@media (max-width: 850px) {
+  .workspace .workspace-links .quick-new {
+    display: none;
+  }
+  .account-crumb,
+  .composer-shell > .crumbs {
+    max-width: 640px;
+  }
+  .auth-art span {
+    bottom: -45vw;
+    left: -25vw;
+    width: 90vw;
+  }
+  .register .auth-art span {
+    top: -28vw;
+    left: -30vw;
+    width: 95vw;
+    height: 58vw;
+  }
+  .workspace .workspace-links {
+    gap: 14px;
+  }
+}
+@media (max-width: 640px) {
+  .workspace .sitebar .workspace-links {
+    gap: 9px;
+  }
+  .workspace .workspace-links .nav-bell {
+    border-color: transparent;
+    width: 32px;
+  }
+  .account-crumb,
+  .composer-shell > .crumbs {
+    width: calc(100% - 36px);
+  }
+  .account-crumb + .auth-page,
+  .compose.composer {
+    padding-block: 16px 42px;
+  }
+  .account-crumb,
+  .dashboard > .crumbs,
+  .composer-shell > .crumbs {
+    padding-top: 12px;
+  }
+  .review-shell .save-row {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 12px;
+  }
+  .save-row .crumbs {
+    max-width: 100%;
+  }
+  .save-row > [role="status"] {
+    font-size: 11px;
+  }
+  .workspace .review-heading {
+    padding-top: 14px;
+  }
+  .workspace textarea,
+  .workspace input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 385px) {
+  .workspace .sitebar {
+    padding-inline: 12px;
+  }
+  .workspace .brand {
+    font-size: 12px;
+  }
+  .workspace .sitebar .workspace-links {
+    gap: 6px;
+  }
+}

@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { fields, limit } from "../../lib/model";
+
+export const version = z.int().positive();
+export const projectId = z.uuid("This project link is incomplete. Open it from My projects.");
+const title = z.string().trim().min(1, "Name your project.").max(100);
+const client = z.string().trim().max(100);
+const message = z.string().max(limit, "Messages can have up to 10,000 characters.");
+export const requestSchema = z
+  .strictObject({
+    title,
+    client,
+    message,
+    mode: z.enum(["draft", "standard", "ai"]),
+    consent: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.mode !== "draft" && !data.message.trim())
+      ctx.addIssue({ code: "custom", message: "Enter the client message." });
+    if (data.mode === "ai" && data.consent !== true)
+      ctx.addIssue({ code: "custom", message: "Confirm permission to send this message to OpenAI." });
+  });
+export const updateSchema = z.strictObject({ version, request: requestSchema });
+export const metaSchema = z
+  .strictObject({
+    version,
+    title: title.optional(),
+    client: client.optional(),
+    archived: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 1, "Supply a change.");
+export const listSchema = z.strictObject({
+  query: z.string().trim().max(100).default(""),
+  archived: z.enum(["true", "false"]).default("false"),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+});
+export const removeSchema = z.strictObject({ version });
+const text = z.string().max(limit);
+const row = z.strictObject({
+  id: z.string().max(80),
+  edited: text.optional(),
+  checked: z.boolean().optional(),
+  deleted: z.boolean().optional(),
+  skipTask: z.boolean().optional(),
+  custom: z
+    .strictObject({ field: z.enum(fields), task: z.boolean(), value: text.trim().min(1) })
+    .optional(),
+});
+const question = z.strictObject({
+  key: z.string().max(120),
+  selected: z.boolean(),
+  edited: text.optional(),
+  custom: text.trim().min(1).optional(),
+});
+export const editorSchema = z.strictObject({
+  version,
+  tone: z.enum(["Chat", "Email"]),
+  format: z.enum(["Plain text", "Markdown"]),
+  rows: z.array(row).max(500),
+  list: z.array(question).max(500),
+});
+export type Edits = z.infer<typeof editorSchema>;
