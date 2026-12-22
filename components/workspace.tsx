@@ -1,15 +1,17 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { CircleHelp, UserRound, LogOut, ArrowLeft, Plus } from "lucide-react";
+import { CircleHelp, LayoutGrid, LogOut, ArrowLeft, Plus, ChevronDown } from "lucide-react";
+import { eventName, repository, team } from "@/lib/site";
 import { api, describe } from "@/lib/api";
 import type { Account, Session } from "@/lib/projects";
 import { Brand } from "./shared";
 import SignIn from "./auth/sign-in";
 import Modal from "./modal";
 import { usePathname } from "next/navigation";
-import { LoadingPage } from "./loading";
+import { LoadingPage, Pending } from "./loading";
 import { Notifications } from "./navigation/notifications";
+import { Commands } from "./navigation/commands";
 import { Toasts } from "./navigation/toasts";
 
 const WorkspaceContext = createContext<{ user: Account; ai: boolean } | null>(null);
@@ -18,6 +20,15 @@ export function useAccount() {
   if (!session) throw Error("Workspace is missing");
   return session;
 }
+function initials(name: string) {
+  const words = name.trim().split(/\s+/);
+  const parts = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return parts
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
+}
+
 export default function Workspace({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [session, setSession] = useState<Session | null>(null);
@@ -56,30 +67,42 @@ export default function Workspace({ children }: { children: ReactNode }) {
       <header className="sitebar">
         <Brand />
         {session?.user ? (
-          <div className="workspace-links flex items-center gap-4">
-            <a className="text-btn" href="/workspace">
-              Projects
-            </a>
-            {path !== "/workspace/new" && path !== "/workspace" && (
-              <a className="text-btn quick-new" href="/workspace/new">
-                <Plus size={15} />
-                New project
+          <>
+            <nav className="project-links" aria-label="Workspace">
+              <a href="/workspace" aria-current={path === "/workspace" ? "page" : undefined}>
+                <LayoutGrid size={16} /> Projects
               </a>
-            )}
-            <Notifications />
-            <button className="text-btn" aria-label="Help" onClick={() => setDialog("help")}>
-              <CircleHelp size={16} />
-              <span className="hidden sm:inline">Help</span>
-            </button>
-            <button
-              className="pill small account-btn"
-              aria-label="Account"
-              onClick={() => setDialog("account")}
-            >
-              <UserRound size={15} />
-              <span>{session.user.name}</span>
-            </button>
-          </div>
+              {path !== "/workspace/new" && path !== "/workspace" && (
+                <a className="quick-new" href="/workspace/new">
+                  <Plus size={16} /> New project
+                </a>
+              )}
+            </nav>
+            <div className="workspace-links">
+              <Commands />
+              <Notifications />
+              <button
+                className="help-btn"
+                aria-label="Help"
+                title="Review guide"
+                aria-haspopup="dialog"
+                onClick={() => setDialog("help")}
+              >
+                <CircleHelp size={19} />
+              </button>
+              <button
+                className="account-btn"
+                aria-label="Account"
+                aria-haspopup="dialog"
+                title={session.user.name}
+                onClick={() => setDialog("account")}
+              >
+                <span className="avatar">{initials(session.user.name)}</span>
+                <span className="account-name">{session.user.name}</span>
+                <ChevronDown size={14} />
+              </button>
+            </div>
+          </>
         ) : (
           <a className="pill small" href="/">
             <ArrowLeft size={14} />
@@ -115,9 +138,14 @@ export default function Workspace({ children }: { children: ReactNode }) {
             Projects are saved to this account. Finish saving any outstanding edits before you sign out.
           </p>
           {error && <p role="alert">{error}</p>}
-          <button className="pill small" disabled={leaving} onClick={logout}>
-            <LogOut size={15} />
-            Sign out
+          <button className="pill small" disabled={leaving} aria-busy={leaving} onClick={logout}>
+            {leaving ? (
+              <Pending label="Signing out" />
+            ) : (
+              <>
+                <LogOut size={15} /> Sign out
+              </>
+            )}
           </button>
         </Modal>
       )}
@@ -137,11 +165,25 @@ export default function Workspace({ children }: { children: ReactNode }) {
               Your edits save automatically. You can always return to the client’s original words.
             </p>
             <p>
-              <strong>Reply</strong> Edit the questions and copy the reply. Nothing goes to the client
-              automatically.
+              <strong>Reply</strong> Choose questions, then copy a message or create a link. Only the
+              selected questions are shared. New answers appear in History and Notifications.
             </p>
             <p>
-              Reviews work best with English messages. Check the details and leave out anything private.
+              <strong>Changes</strong> Paste a follow-up to compare requests. Check added work and
+              conflicting details before you quote.
+            </p>
+            <p>
+              <strong>Proposal</strong> Enter your fee, split payments across stages and print a
+              statement of work. Your hourly rate and estimates stay private.
+            </p>
+            <p>Press Ctrl K or ⌘ K to find projects or switch review sections.</p>
+            <p>
+              <strong>About BriefReady</strong>
+              {new Intl.ListFormat("en").format(team.members)} built BriefReady as {team.name} for the{" "}
+              {eventName}.{" "}
+              <a href={repository} className="amber" target="_blank" rel="noopener noreferrer">
+                View on GitHub
+              </a>
             </p>
           </div>
         </Modal>

@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { ignoredCount } from "@/lib/intake";
+import Breakdown from "./projects/breakdown";
+import { PasteReply, ProjectActions } from "./projects/replies";
+import { ClientLink } from "./projects/client-link";
+import { ProposalView, downloadTasks } from "./projects/proposal";
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUp,
   Check,
-  CircleAlert,
+  MessageSquareText,
+  ShieldCheck,
   FileText,
   ListChecks,
   MessageSquare,
@@ -16,7 +21,7 @@ import {
   ScanText,
   Trash2,
 } from "lucide-react";
-import { readiness, fields, fieldLabel, unknownValue, type Field, type Finding } from "@/lib/model";
+import { fields, fieldLabel, unknownValue, type Field, type Finding } from "@/lib/model";
 import {
   type Entry,
   type Question,
@@ -34,15 +39,17 @@ import { Source, Citations, type Location, type Locate } from "./source";
 import { CopyBar } from "./copy";
 import Modal from "./modal";
 import { Breadcrumbs } from "./navigation/breadcrumbs";
-import { projectStatus } from "@/lib/projects";
 import type { Project, Analysis, Editor, Confirmation } from "@/lib/projects";
 import { useEditor } from "./projects/use-editor";
+import { Pending } from "./loading";
 
 const tabs = ["Breakdown", "Brief", "Checklist", "Reply"] as const;
 type Tab = (typeof tabs)[number];
 const icons = [ScanText, FileText, ListChecks, MessageSquare];
 type Props = {
   project: Project;
+  update: (result: Project) => void;
+  onDirty: (dirty: boolean) => void;
   analysis: Analysis;
   onSaved: (editor: Editor, version: number) => void;
   editRequest: () => void;
@@ -68,8 +75,52 @@ function Status({ item }: { item: Finding }) {
   );
 }
 
-export default function Review({ project, analysis, onSaved, editRequest, confirm }: Props) {
-  const { message: source } = project;
+function ProjectTitle({ title, client }: Pick<Project, "title" | "client">) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [expanded, expand] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    const el = heading.current!;
+    const observer = new ResizeObserver(() => {
+      // Allow for small differences between the font's ink bounds and its line box.
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      if (!expanded) setClipped(el.scrollHeight - el.clientHeight > lineHeight / 2);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, title]);
+  return (
+    <div className="project-title">
+      <h1 id="project-name" ref={heading} className={expanded ? "expanded" : ""}>
+        {title}
+        <span className="amber">.</span>
+      </h1>
+      {clipped && (
+        <button
+          aria-controls="project-name"
+          aria-expanded={expanded}
+          className="title-toggle"
+          onClick={() => expand((v) => !v)}
+        >
+          {expanded ? "Show less" : "Show full title"}
+        </button>
+      )}
+      {client && <p>{client}</p>}
+    </div>
+  );
+}
+
+export default function Review({
+  project,
+  analysis,
+  onSaved,
+  editRequest,
+  confirm,
+  update,
+  onDirty,
+}: Props) {
+  const source = project.message + (analysis.thread ?? "");
+  const [proposal, showProposal] = useState(false);
   const { original, mode } = analysis;
   const [tab, setTab] = useState<Tab>("Breakdown");
   const { rows, setRows, list, setList, tone, setTone, format, setFormat, state, error, flush } =
@@ -78,24 +129,24 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
   const [manualSection, setManualSection] = useState(false);
   const [selection, select] = useState<Location | null>(null);
   const [drawer, showDrawer] = useState(false);
+  const [link, changeLink] = useState<{ url: string; until?: string }>({
+    url: "",
+    until: project.shareUntil,
+  });
   const [filter, setFilter] = useState("All");
   const [adding, setAdding] = useState<"brief" | "task" | "question" | null>(null);
   const [addition, setAddition] = useState("");
   const [field, setField] = useState<Field>("Deliverables");
   const partial = mode === "Partial";
-  const { open, blockers, label } = readiness(original, partial);
+  const ignored = ignoredCount(source);
+  const linked = original.some((row) => row.quotes.length > 0);
+  useEffect(() => {
+    onDirty(state !== "Saved" || proposal || !!adding || !!editing);
+  }, [state, proposal, adding, editing, onDirty]);
   const selectedCount = list.filter((q) => q.selected && (q.edited ?? q.prompt).trim()).length;
   const preview = replyText(list, tone, format);
   const tasks = rows.filter(activeTask);
   const done = tasks.filter((t) => t.checked).length;
-  const statuses = ["Confirmed", "Unclear", "Missing"];
-  const sorted = original
-    .slice()
-    .sort(
-      (a, b) =>
-        (a.issue?.priority === 0 ? -1 : statuses.indexOf(a.status)) -
-        (b.issue?.priority === 0 ? -1 : statuses.indexOf(b.status)),
-    );
   const change = (id: string, patch: Partial<Entry>) =>
     setRows((old) => old.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const updateQuestion = (key: string, patch: Partial<Question>) =>
@@ -122,6 +173,22 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
     window.scrollTo({ top: 0 });
     requestAnimationFrame(() => document.getElementById("tab-" + next)?.focus({ preventScroll: true }));
   }
+  useEffect(() => {
+    const command = (e: Event) => {
+      const action = (e as CustomEvent<string>).detail;
+      if (action === "Conflicts") {
+        switchTab("Breakdown");
+        setFilter("Conflicts");
+      } else if (action === "Copy reply") {
+        switchTab("Reply");
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLButtonElement>(".copy-bar button")?.click(),
+        );
+      } else if (tabs.includes(action as Tab)) switchTab(action as Tab);
+    };
+    window.addEventListener("review-command", command);
+    return () => window.removeEventListener("review-command", command);
+  }, []);
   const sourceView = <Source text={source} rows={original} selected={selection} jump={jump} />;
   function reset() {
     const reply = tab === "Reply";
@@ -269,13 +336,34 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
     </div>
   );
 
+  if (proposal)
+    return (
+      <ProposalView
+        project={project}
+        close={() => showProposal(false)}
+        saved={(result) => {
+          update(result);
+          showProposal(false);
+        }}
+      />
+    );
   return (
     <div className="review-shell">
       <div className="save-row">
         <Breadcrumbs project={project.title} section={tab} onProject={() => switchTab("Breakdown")} />
         <div role="status" className="flex items-center gap-2">
-          {state === "Saved" && <Check size={14} />}{" "}
-          {state === "Saving" ? "Saving…" : state === "Conflict" ? "Newer changes found" : state}
+          {state === "Saved" ? (
+            <>
+              <Check size={14} />
+              <span className="max-[385px]:sr-only">Saved</span>
+            </>
+          ) : state === "Saving" ? (
+            <Pending label="Saving" announce={false} />
+          ) : state === "Conflict" ? (
+            "Newer changes found"
+          ) : (
+            state
+          )}
         </div>
       </div>
       {error && (
@@ -292,78 +380,61 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
           )}
         </div>
       )}
-      <div className="review-heading">
-        <div>
-          <div className="section-label eyebrow">
-            {mode === "AI assisted" ? "Reviewed with AI" : "Project review"}
-          </div>
-          <h1>
-            {project.title}
-            <span className="amber">.</span>
-          </h1>
-          {project.client && <p className="text-secondary mt-3">{project.client}</p>}
-        </div>
-        <div className="readiness">
-          <strong>
-            {blockers ? (
-              <CircleAlert size={17} />
-            ) : !open.length && !partial ? (
-              <Check size={17} />
-            ) : null}
-            {projectStatus(label)}
-          </strong>
-          <span>
-            {open.length
-              ? open.length + (open.length === 1 ? " question" : " questions") + " to ask"
-              : "No open questions"}
-            {blockers > 0 ? " · " + blockers + " before pricing" : ""}
-          </span>
-        </div>
-      </div>
+
+      <header className="project-heading">
+        <ProjectTitle title={project.title} client={project.client} />
+        <ProjectActions
+          project={project}
+          disabled={state !== "Saved"}
+          proposal={() => {
+            showProposal(true);
+            window.scrollTo(0, 0);
+          }}
+        />
+      </header>
       {partial && (
-        <p role="alert" className="notice">
+        <p className="notice" role="alert">
           The extra AI check couldn’t finish. You can still review the brief and edit your reply.
         </p>
       )}
       <div className="review-grid">
-        <aside>
-          <div className="aside-title">
-            <h2>Original request</h2>
-            <button className="text-btn" disabled={state !== "Saved"} onClick={editRequest}>
-              <Pencil size={14} />
-              Edit
-            </button>
-          </div>
-          {sourceView}
-          <p className="hint">Select an underlined phrase to see where it appears in your review.</p>
-          <div className="source-meta">
-            <span className="eyebrow">{open.length ? "What to ask first" : "Before you quote"}</span>
-            <p>{open[0]?.prompt ?? "Check the details against anything you agreed on a call."}</p>
-            {open.length > 0 && (
-              <button className="text-btn" onClick={() => switchTab("Reply")}>
-                Review questions <ArrowRight size={15} />
-              </button>
-            )}
-          </div>
-        </aside>
-        <div className="review-body min-w-0">
-          <div className="tabstrip">
-            <div className="mobile-source">
-              <button
-                className="text-btn"
-                onClick={() => {
-                  select(null);
-                  showDrawer(true);
-                }}
-              >
-                <ScanText size={16} />
-                View original request
-              </button>
+        <aside className="request-panel" aria-label="Client conversation">
+          <div className="request-content">
+            <div className="aside-title">
+              <h2>
+                <MessageSquareText size={18} />
+                {analysis.thread ? "Conversation" : "Client message"}
+              </h2>
               <button className="text-btn" disabled={state !== "Saved"} onClick={editRequest}>
                 <Pencil size={14} />
                 Edit
               </button>
             </div>
+            {sourceView}
+            {linked && <p className="hint">Select an underlined phrase to find it in the review.</p>}
+          </div>
+          <div className="request-actions">
+            <button
+              className="view-message"
+              onClick={() => {
+                select(null);
+                showDrawer(true);
+              }}
+            >
+              <MessageSquareText size={16} />
+              {analysis.thread ? "Conversation" : "Client message"}
+            </button>
+            <PasteReply project={project} disabled={state !== "Saved"} update={update} />
+          </div>
+          {ignored > 0 && (
+            <span className="safety">
+              <ShieldCheck size={15} />
+              {ignored} suspicious {ignored === 1 ? "instruction" : "instructions"} ignored
+            </span>
+          )}
+        </aside>
+        <div className="review-body min-w-0">
+          <div className="tabstrip">
             <div role="tablist" aria-label="Review sections" className="tabs">
               {tabs.map((name, i) => {
                 const Icon = icons[i];
@@ -390,50 +461,19 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
               })}
             </div>
           </div>
-          <div id="panel" role="tabpanel" aria-labelledby={"tab-" + tab}>
+          <div key={tab} id="panel" role="tabpanel" aria-labelledby={"tab-" + tab}>
             {tab === "Breakdown" && (
-              <>
-                <div className="subheading">
-                  <h2>Request breakdown</h2>
-                  <p>Check what the client asked for and what still needs an answer.</p>
-                </div>
-                <div className="filters">
-                  {["All", ...statuses].map((s) => (
-                    <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>
-                      {s}{" "}
-                      <span>
-                        {s === "All" ? original.length : original.filter((r) => r.status === s).length}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                {sorted
-                  .filter((r) => filter === "All" || r.status === filter)
-                  .map((r) => (
-                    <div key={r.id} id={r.id} tabIndex={-1} className="finding">
-                      <div className="line-meta">
-                        <span>{fieldLabel(r.field)}</span>
-                        <Status item={r} />
-                      </div>
-                      <h3>{r.name}</h3>
-                      {r.issue ? <p>{r.issue.prompt}</p> : <p>{r.value}</p>}
-                      <Citations row={r} locate={locate} />
-                      {r.issue && (
-                        <div className="reason">
-                          {r.issue.priority < 5 ? "Ask before pricing" : "Follow-up"} · {r.issue.reason}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                {filter !== "All" && !original.some((r) => r.status === filter) && (
-                  <p className="empty">No {filter.toLowerCase()} items.</p>
-                )}
-                <div className="next-row">
-                  <button className="pill primary small" onClick={() => switchTab("Brief")}>
-                    Edit brief <ArrowRight size={15} />
-                  </button>
-                </div>
-              </>
+              <Breakdown
+                source={source}
+                rows={original}
+                previous={project.history?.at(-1)?.before}
+                partial={partial}
+                filter={filter}
+                setFilter={setFilter}
+                locate={locate}
+                reply={() => switchTab("Reply")}
+                brief={() => switchTab("Brief")}
+              />
             )}
             {tab === "Brief" && (
               <>
@@ -492,6 +532,15 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
                     )
                   );
                 })}
+                {tasks.length > 0 && (
+                  <button
+                    type="button"
+                    className="pill small mt-5"
+                    onClick={() => downloadTasks(rows, project.title)}
+                  >
+                    Download CSV
+                  </button>
+                )}
                 {!tasks.length && !editing && (
                   <p className="empty">No tasks yet. Add a task or check the brief.</p>
                 )}
@@ -522,13 +571,14 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
             {tab === "Reply" && (
               <>
                 <div className="subheading">
-                  <h2>Client reply</h2>
+                  <h2>Reply to your client</h2>
                   <p>
-                    {selectedCount} of {list.length} selected. Only selected questions appear in your
-                    reply.
+                    {list.length > 0 ? selectedCount + " of " + list.length + " selected. " : ""}Choose
+                    the questions to share by link or copy into a message.
                   </p>
                 </div>
                 {controls}
+
                 {!list.length && (
                   <p className="empty">No open questions found. Add your own if needed.</p>
                 )}
@@ -571,8 +621,9 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
                       {editing === q.key
                         ? tool("Done", <Check />, () => edit(""))
                         : tool("Edit question " + (i + 1), <Pencil />, () => edit(q.key))}
-                      {tool("Move up", <ArrowUp />, () => reorder(i, -1), i === 0)}
-                      {tool("Move down", <ArrowDown />, () => reorder(i, 1), i === list.length - 1)}
+                      {list.length > 1 && tool("Move up", <ArrowUp />, () => reorder(i, -1), i === 0)}
+                      {list.length > 1 &&
+                        tool("Move down", <ArrowDown />, () => reorder(i, 1), i === list.length - 1)}
                       {q.added &&
                         tool("Remove question", <Trash2 />, () =>
                           setList((old) => old.filter((item) => item.key !== q.key)),
@@ -580,17 +631,27 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
                     </div>
                   </div>
                 ))}
+                <ClientLink
+                  link={link}
+                  change={changeLink}
+                  project={project}
+                  disabled={state !== "Saved"}
+                  selected={selectedCount}
+                />
                 <div className="preview-heading">
                   <h3>Reply preview</h3>
                   <div className="segmented">
-                    {(["Chat", "Email"] as const).map((t) => (
+                    {(["Chat", "Email", "Firm boundary"] as const).map((t) => (
                       <button key={t} aria-pressed={tone === t} onClick={() => setTone(t)}>
                         {t}
                       </button>
                     ))}
                   </div>
                 </div>
-                <div className="preview">{preview || "Select a question to preview a reply."}</div>
+                <div className={"reply-frame " + (tone === "Email" ? "mail" : "chat")}>
+                  <small>{tone === "Email" ? "Email to client" : "Message to client"}</small>
+                  <div className="preview">{preview || "Select a question to preview a reply."}</div>
+                </div>
                 <CopyBar name="reply" text={preview} format={format} change={setFormat} />
               </>
             )}
@@ -598,8 +659,23 @@ export default function Review({ project, analysis, onSaved, editRequest, confir
         </div>
       </div>
       {drawer && (
-        <Modal title="Original request" drawer close={() => showDrawer(false)}>
+        <Modal
+          title={analysis.thread ? "Conversation" : "Client message"}
+          drawer
+          close={() => showDrawer(false)}
+        >
           {sourceView}
+          <button
+            className="pill small"
+            disabled={state !== "Saved"}
+            onClick={() => {
+              showDrawer(false);
+              editRequest();
+            }}
+          >
+            <Pencil size={14} />
+            Edit request
+          </button>
         </Modal>
       )}
       {adding && (

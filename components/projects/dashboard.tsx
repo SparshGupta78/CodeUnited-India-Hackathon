@@ -12,13 +12,14 @@ import {
   List,
   Pencil,
   Plus,
-  Search,
+  ListFilter,
+  LoaderCircle,
   Trash2,
 } from "lucide-react";
 import { api, describe } from "@/lib/api";
 import type { ProjectList, ProjectSummary } from "@/lib/projects";
 import { Deck } from "../landing";
-import { Skeleton } from "../loading";
+import { Pending, Skeleton } from "../loading";
 import { Breadcrumbs } from "../navigation/breadcrumbs";
 import { activityChanged } from "../navigation/notifications";
 import { notify } from "../navigation/toasts";
@@ -36,7 +37,7 @@ export default function Dashboard() {
   const [deck, setDeck] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [error, setError] = useState("");
-  const [updating, setUpdating] = useState(false);
+  const [updating, setUpdating] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -61,10 +62,10 @@ export default function Dashboard() {
       cancel.abort();
     };
   }, [archive, query, page, revision]);
-  async function update(operation: () => Promise<unknown>) {
+  async function update(id: string, operation: () => Promise<unknown>) {
     if (updating) return;
     setError("");
-    setUpdating(true);
+    setUpdating(id);
     try {
       await operation();
       activityChanged();
@@ -82,7 +83,7 @@ export default function Dashboard() {
     } catch (err) {
       setError(describe(err));
     } finally {
-      setUpdating(false);
+      setUpdating(null);
     }
   }
   function close() {
@@ -122,13 +123,13 @@ export default function Dashboard() {
         </div>
         <div className="flex items-center gap-3">
           <label className="project-search">
-            <Search size={16} />
+            <ListFilter size={16} />
             <input
               type="search"
               aria-label="Search projects"
               maxLength={100}
               value={query}
-              placeholder="Search project or client"
+              placeholder="Filter by name or client"
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
@@ -157,6 +158,11 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      {updating && !action && (
+        <div className="sr-only">
+          <Pending label={archive ? "Restoring project" : "Archiving project"} />
+        </div>
+      )}
       {error && !action && (
         <div className="notice flex gap-4 items-center" role="alert">
           {error}
@@ -213,10 +219,10 @@ export default function Dashboard() {
               <div className="project-line" key={item.id}>
                 <a href={"/workspace/" + item.id} className="project-name">
                   <h2>
-                    {item.title}
+                    <span title={item.title}>{item.title}</span>
                     <ArrowUpRight size={16} />
                   </h2>
-                  {item.client && <span>{item.client}</span>}
+                  {item.client && <span title={item.client}>{item.client}</span>}
                 </a>
                 <div className="project-state">
                   {projectStatus(item.state)}
@@ -231,6 +237,7 @@ export default function Dashboard() {
                 <div className="tools">
                   <button
                     className="icon"
+                    disabled={!!updating}
                     title="Edit details"
                     aria-label={"Edit details for " + item.title}
                     onClick={() => setAction({ kind: "rename", project: item })}
@@ -239,17 +246,25 @@ export default function Dashboard() {
                   </button>
                   <button
                     className="icon"
-                    disabled={updating}
+                    aria-busy={updating === item.id && !action}
+                    disabled={!!updating}
                     title={archive ? "Restore" : "Archive"}
                     aria-label={(archive ? "Restore " : "Archive ") + item.title}
                     onClick={() =>
-                      update(() => api.update(item.id, item.version, { archived: !archive }))
+                      update(item.id, () => api.update(item.id, item.version, { archived: !archive }))
                     }
                   >
-                    {archive ? <ArchiveRestore /> : <Archive />}
+                    {updating === item.id && !action ? (
+                      <LoaderCircle aria-hidden="true" className="animate-spin" />
+                    ) : archive ? (
+                      <ArchiveRestore />
+                    ) : (
+                      <Archive />
+                    )}
                   </button>
                   <button
                     className="icon"
+                    disabled={!!updating}
                     title="Delete project"
                     aria-label={"Delete " + item.title}
                     onClick={() => setAction({ kind: "delete", project: item })}
@@ -293,7 +308,7 @@ export default function Dashboard() {
               e.preventDefault();
               const { id, version } = action.project;
               const form = new FormData(e.currentTarget);
-              void update(() =>
+              void update(id, () =>
                 action.kind === "delete"
                   ? api.remove(id, version)
                   : api.update(id, version, {
@@ -326,11 +341,17 @@ export default function Dashboard() {
               </p>
             )}
             <div className="actions justify-end">
-              <button type="button" className="text-btn" onClick={close}>
+              <button type="button" disabled={!!updating} className="text-btn" onClick={close}>
                 Cancel
               </button>
-              <button className="pill small primary" disabled={updating}>
-                {action.kind === "delete" ? "Delete project" : "Save changes"}
+              <button className="pill small primary" aria-busy={!!updating} disabled={!!updating}>
+                {updating ? (
+                  <Pending label={action.kind === "delete" ? "Deleting project" : "Saving changes"} />
+                ) : action.kind === "delete" ? (
+                  "Delete project"
+                ) : (
+                  "Save changes"
+                )}
               </button>
             </div>
           </form>

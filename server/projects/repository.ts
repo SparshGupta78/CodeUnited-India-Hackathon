@@ -4,7 +4,9 @@ import { HttpError } from "../core/http";
 import type { ProjectInfo, Analysis, ProjectStats } from "../../lib/projects";
 
 type Contents = ProjectInfo & ProjectStats & { message: string; review: Analysis | null };
-type Changes = Partial<Contents & Pick<ProjectRecord, "archived" | "notification">>;
+type Changes = Partial<
+  Contents & Pick<ProjectRecord, "archived" | "notification" | "history" | "share" | "proposal">
+>;
 export function projectNotice(kind: NonNullable<ProjectRecord["notification"]>["kind"]) {
   return { id: randomUUID(), date: new Date(), read: false, kind };
 }
@@ -12,10 +14,15 @@ function requestNotice(data: Contents) {
   return projectNotice(!data.review ? "draft" : data.review.mode === "Partial" ? "partial" : "review");
 }
 function publicProject<
-  T extends { _id: string; ownerId: string; notification?: ProjectRecord["notification"] },
+  T extends {
+    _id: string;
+    ownerId: string;
+    share?: ProjectRecord["share"];
+    notification?: ProjectRecord["notification"];
+  },
 >(record: T) {
-  const { _id, ownerId, notification, ...rest } = record;
-  return { id: _id, ...rest };
+  const { _id, ownerId, notification, share, ...rest } = record;
+  return { id: _id, ...rest, shareUntil: share?.expires.toISOString() };
 }
 const missing = () => new HttpError(404, "This project could not be found.");
 const stale = () =>
@@ -47,7 +54,7 @@ export function projectsFor(db: Database, ownerId: string) {
       const pages = Math.max(1, Math.ceil(total / size));
       page = Math.min(pages, page);
       const records = await collection
-        .find(match, { projection: { review: 0, message: 0 } })
+        .find(match, { projection: { review: 0, message: 0, history: 0, proposal: 0, share: 0 } })
         .sort({ updatedAt: -1, _id: -1 })
         .skip((page - 1) * size)
         .limit(size)
@@ -69,14 +76,11 @@ export function projectsFor(db: Database, ownerId: string) {
       await collection.insertOne(record);
       return publicProject(record);
     },
-    async replaceRequest(_id: string, version: number, data: Contents) {
-      return this.update(_id, version, { ...data, notification: requestNotice(data) });
-    },
     async update(_id: string, version: number, patch: Changes) {
       const result = await collection.findOneAndUpdate(
         { _id, ownerId, version },
         {
-          $set: { ...patch, updatedAt: new Date() },
+          $set: { ...patch, ...(patch.archived ? { share: null } : {}), updatedAt: new Date() },
           $inc: { version: 1 },
         },
         { returnDocument: "after" },

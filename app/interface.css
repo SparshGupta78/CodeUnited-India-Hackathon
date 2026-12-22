@@ -43,7 +43,7 @@
   }
 }
 .loading-title {
-  font: 800 clamp(21px, 3vw, 28px)/1.2 var(--font-display);
+  font: 800 clamp(21px, 3vw, 28px)/1.2 var(--font-brand);
   letter-spacing: -0.045em;
 }
 .loading-page p,
@@ -83,8 +83,8 @@
 }
 .review-progress > div {
   padding: 44px 32px;
-  background: #12161a;
-  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: var(--frost);
   border-radius: 18px;
   max-width: 386px;
 }
@@ -114,7 +114,6 @@
   align-items: center;
   gap: 16px;
   padding: 21px 4px;
-  border-bottom: 1px solid var(--line);
 }
 .sk-row > div {
   flex: 1;
@@ -131,8 +130,9 @@
   width: 13%;
 }
 .skeleton .sk-row i.sk-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
+  color: #d4d7da;
 }
 .skeleton-list .sk-row > div i:last-child {
   width: 32%;
@@ -149,7 +149,6 @@
   display: grid;
   gap: 22px;
   padding-bottom: 35px;
-  border-bottom: 1px solid var(--line);
 }
 .skeleton-title i:first-child {
   width: 24%;
@@ -165,10 +164,11 @@
 }
 .skeleton-review .skeleton-body {
   display: grid;
-  grid-template-columns: 36% 1fr;
+  grid-template-columns: 1fr 32%;
   gap: 7%;
 }
 .skeleton-original {
+  order: 1;
   display: grid;
   align-content: start;
   gap: 16px;
@@ -219,19 +219,21 @@
 .crumbs button:hover {
   color: var(--ink);
 }
-.nav-bell {
+.nav-bell,
+.help-btn {
   position: relative;
   display: inline-grid;
   place-items: center;
-  border: 1px solid var(--line);
   border-radius: 50%;
   width: 36px;
   height: 36px;
   flex-shrink: 0;
 }
-.nav-bell:hover {
-  background: #ffffff0d;
-  border-color: var(--border);
+.help-btn:hover,
+.nav-bell:hover,
+.nav-bell[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--control);
 }
 .unread-dot,
 .update-link i {
@@ -243,21 +245,21 @@
 }
 .unread-dot {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: 7px;
+  right: 7px;
   box-shadow: 0 0 0 2px var(--color-panel);
 }
 dialog.updates {
   position: fixed;
-  inset: 67px var(--edge) auto auto;
+  inset: var(--bar-offset) var(--bar-edge) auto auto;
   margin: 0;
   padding: 0;
   width: min(390px, calc(100vw - 24px));
   max-width: none;
-  max-height: calc(100dvh - 82px);
-  border: 1px solid var(--line);
+  max-height: calc(100dvh - var(--bar-offset) - 12px);
   border-radius: 16px;
-  background: #13171b;
+  background: #181e24ec;
+  backdrop-filter: var(--frost);
   color: var(--ink);
   box-shadow: 0 14px 48px #0007;
   overscroll-behavior: contain;
@@ -276,9 +278,6 @@ dialog.updates::backdrop {
 .updates header h2 {
   font-size: 20px;
 }
-.updates .nav-bell {
-  border-color: transparent;
-}
 .read-actions {
   font-size: 11.5px;
   color: var(--muted);
@@ -296,15 +295,17 @@ dialog.updates::backdrop {
   grid-template-columns: auto 1fr auto;
   gap: 14px;
   padding: 18px 20px;
-  border-top: 1px solid var(--line);
   text-align: left;
   align-items: start;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.65;
 }
+.update-link:nth-child(even) {
+  background: #ffffff04;
+}
 .update-link:hover {
-  background: #ffffff07;
+  background: var(--control);
 }
 .update-link:focus-visible {
   outline-offset: -3px;
@@ -339,7 +340,6 @@ dialog.updates::backdrop {
 .inbox-error {
   padding: 32px 36px 46px;
   text-align: center;
-  border-top: 1px solid var(--line);
 }
 .no-updates h3 {
   font-size: 19px;
@@ -370,8 +370,8 @@ body:has(dialog.updates[open]) {
   gap: 12px;
   align-items: center;
   padding: 13px 16px 13px 20px;
-  background: #171d20;
-  border: 1px solid var(--line);
+  background: #20282ddd;
+  backdrop-filter: var(--frost);
   border-radius: 14px;
   box-shadow: 0 10px 40px #0007;
   font-size: 13px;

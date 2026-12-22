@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bell, CheckCheck, CheckCircle2, FileText, ListChecks, X } from "lucide-react";
 import { api, describe } from "@/lib/api";
 import type { Activity, Inbox } from "@/lib/projects";
-import { Skeleton } from "../loading";
+import { Pending, Skeleton } from "../loading";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -12,6 +12,8 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 function message(item: Activity) {
+  if (item.kind === "answers") return "Your client sent answers. See what changed.";
+  if (item.kind === "reply") return "A reply was added. Review the changes.";
   if (item.kind === "draft") return "Draft saved. Finish your review when you’re ready.";
   if (item.kind === "complete") return "All tasks are checked off.";
   if (item.kind === "partial") return "Your brief is ready. The additional AI check didn’t finish.";
@@ -25,7 +27,7 @@ export function Notifications() {
   const [data, setData] = useState<Inbox | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"all" | "project" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const lastRequest = useRef<AbortController | null>(null);
@@ -48,9 +50,11 @@ export function Notifications() {
     const update = () => {
       if (!document.hidden) void refresh();
     };
+    const timer = setInterval(update, 12000);
     window.addEventListener("focus", update);
     window.addEventListener("projects-changed", update);
     return () => {
+      clearInterval(timer);
       lastRequest.current?.abort();
       window.removeEventListener("focus", update);
       window.removeEventListener("projects-changed", update);
@@ -58,7 +62,7 @@ export function Notifications() {
   }, [refresh]);
   async function read(item?: Activity) {
     if (!data || busy) return;
-    setBusy(true);
+    setBusy(item ? "project" : "all");
     try {
       if (!item?.read) await api.markRead(item ? { id: item.id } : { through: data.asOf });
       await refresh();
@@ -69,7 +73,7 @@ export function Notifications() {
     } catch (e) {
       setError(describe(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   return (
@@ -81,6 +85,7 @@ export function Notifications() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label="Notifications"
+        title="Notifications"
         onClick={() => {
           setOpen(true);
           dialog.current?.showModal();
@@ -127,10 +132,19 @@ export function Notifications() {
             <>
               <div className="read-actions">
                 <span aria-live="polite">
-                  {data.unread ? data.unread + " unread" : "You’re all caught up"}
+                  {busy ? (
+                    <Pending
+                      announce={false}
+                      label={busy === "all" ? "Marking as read" : "Opening project"}
+                    />
+                  ) : data.unread ? (
+                    data.unread + " unread"
+                  ) : (
+                    "You’re all caught up"
+                  )}
                 </span>
                 {!!data.unread && (
-                  <button type="button" disabled={busy} onClick={() => read()}>
+                  <button type="button" disabled={!!busy} onClick={() => read()}>
                     <CheckCheck size={15} />
                     Mark all as read
                   </button>
@@ -147,7 +161,7 @@ export function Notifications() {
                   return (
                     <button
                       key={item.id}
-                      disabled={busy}
+                      disabled={!!busy}
                       className="update-link"
                       type="button"
                       onClick={() => read(item)}

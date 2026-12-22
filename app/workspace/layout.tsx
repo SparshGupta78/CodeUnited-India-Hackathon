@@ -3,6 +3,7 @@ import "../landing.css";
 import "./workspace.css";
 import "./projects.css";
 import "./product.css";
+import "./review.css";
 
 export const metadata = { title: "Workspace — BriefReady", robots: { index: false, follow: false } };
 

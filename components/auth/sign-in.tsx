@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { Pending } from "../loading";
 import { api, describe } from "@/lib/api";
 import type { Account } from "@/lib/projects";
 
@@ -58,7 +59,6 @@ export default function SignIn({
             onSuccess(user);
           } catch (err) {
             setError(describe(err));
-          } finally {
             setBusy(false);
           }
         }}
@@ -110,9 +110,14 @@ export default function SignIn({
             {error}
           </p>
         )}
-        <button className="pill primary" disabled={busy}>
-          {register ? "Create account" : "Sign in"}
-          {busy ? <LoaderCircle className="animate-spin" size={16} /> : <ArrowRight size={17} />}
+        <button className="pill primary" disabled={busy} aria-busy={busy}>
+          {busy ? (
+            <Pending label={register ? "Creating account" : "Signing in"} />
+          ) : (
+            <>
+              {register ? "Create account" : "Sign in"} <ArrowRight size={17} />
+            </>
+          )}
         </button>
         <p className="auth-switch">
           {register ? "Already have an account?" : "New to BriefReady?"}{" "}

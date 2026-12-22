@@ -8,7 +8,7 @@ export type Entry = Finding & {
   skipTask?: boolean;
 };
 export type Question = Issue & { selected: boolean; edited?: string; added?: boolean };
-export type Tone = "Chat" | "Email";
+export type Tone = "Chat" | "Email" | "Firm boundary";
 export type Format = "Plain text" | "Markdown";
 
 export function questions(rows: Finding[]): Question[] {
@@ -92,12 +92,15 @@ export function checklistText(rows: Entry[], format: Format) {
 }
 export function replyText(list: Question[], tone: Tone, format: Format) {
   const email = tone === "Email";
-  const intro = email
-    ? (format === "Markdown"
-        ? "**Subject — Project details and next steps**"
-        : "Subject — Project details and next steps") +
-      "\n\nHello,\n\nThank you for sharing your plans. Could you confirm a few details before I prepare an estimate?"
-    : "Thanks for getting in touch! Could you help me with a few details so I can estimate the work?";
+  const intro =
+    tone === "Firm boundary"
+      ? "Thanks for the update. I’ll keep the agreed work on track. Before adding anything new, let’s confirm the extra work, cost and timing in writing."
+      : email
+        ? (format === "Markdown"
+            ? "**Subject — Project details and next steps**"
+            : "Subject — Project details and next steps") +
+          "\n\nHello,\n\nThank you for sharing your plans. Could you confirm a few details before I prepare an estimate?"
+        : "Thanks for getting in touch! Could you help me with a few details so I can estimate the work?";
   const prompts = list
     .filter((q) => q.selected)
     .map((q) => (q.edited ?? q.prompt).trim())

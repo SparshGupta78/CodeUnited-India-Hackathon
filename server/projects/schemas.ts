@@ -54,9 +54,39 @@ const question = z.strictObject({
 });
 export const editorSchema = z.strictObject({
   version,
-  tone: z.enum(["Chat", "Email"]),
+  tone: z.enum(["Chat", "Email", "Firm boundary"]),
   format: z.enum(["Plain text", "Markdown"]),
   rows: z.array(row).max(500),
   list: z.array(question).max(500),
 });
 export type Edits = z.infer<typeof editorSchema>;
+
+const numberInput = z.string().regex(/^(?:\d{1,10}(?:\.\d{1,2})?)?$/);
+export const proposalSchema = z.strictObject({
+  version,
+  proposal: z.strictObject({
+    provider: z.string().max(160),
+    timing: z.string().max(3000),
+    approval: z.string().max(3000),
+    assumptions: z.string().max(5000),
+    currency: z.enum(["INR", "USD", "EUR", "GBP"]),
+    amount: numberInput,
+    split: z
+      .array(z.number().int().min(0).max(100))
+      .length(3)
+      .refine((parts) => parts.reduce((sum, n) => n + sum, 0) === 100),
+    hours: numberInput,
+    rate: numberInput,
+    options: z
+      .array(
+        z.strictObject({
+          label: z.string().max(160),
+          low: numberInput,
+          high: numberInput,
+          enabled: z.boolean(),
+        }),
+      )
+      .max(12),
+  }),
+});
+export const replySchema = z.strictObject({ version, text: z.string().trim().min(1).max(limit) });

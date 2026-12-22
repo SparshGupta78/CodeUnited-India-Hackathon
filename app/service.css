@@ -3,7 +3,15 @@
   align-items: center;
   gap: 20px;
 }
+@media (min-width: 641px) {
+  .public-actions .pill.small {
+    min-height: 40px;
+    padding-inline: 20px;
+    font-size: 13px;
+  }
+}
 .login-link {
+  white-space: nowrap;
   font-weight: 500;
   font-size: 13px;
   padding-block: 10px;
@@ -60,7 +68,6 @@
   display: flex;
   gap: 17px;
   padding: 19px 0;
-  border-top: 1px solid var(--line);
 }
 .benefits svg {
   color: var(--accent);
@@ -78,8 +85,8 @@
 .trial {
   scroll-margin-top: clamp(18px, calc(50svh - 300px), 140px);
   --pad: clamp(20px, 2.5vw, 36px);
-  background: linear-gradient(150deg, #1d2024, #121519 70%);
-  border: 1px solid #ffffff2b;
+  background: var(--glass);
+  backdrop-filter: var(--frost);
   box-shadow: 0 26px 60px #0003;
   border-radius: 20px;
   padding: 0 var(--pad) var(--pad);
@@ -98,14 +105,17 @@
 }
 .trial-head {
   padding: 20px var(--pad);
-  margin: 0 calc(-1 * var(--pad)) 25px;
-  border-bottom: 1px solid var(--line);
+  margin: 0 calc(-1 * var(--pad)) 16px;
+  background: #ffffff05;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .trial-head .eyebrow {
   color: var(--accent);
 }
 .trial label {
-  font: 700 clamp(20px, 1.8vw, 26px)/1.2 var(--font-display);
+  font: 700 clamp(20px, 1.8vw, 26px)/1.2 var(--font-sans);
   letter-spacing: -0.03em;
 }
 .trial textarea {
@@ -113,11 +123,10 @@
   display: block;
   resize: vertical;
   border-radius: 11px;
-  border: 1px solid #ffffff35;
   padding: 17px;
   line-height: 1.75;
   margin-top: 18px;
-  background: #0c0f12;
+  background: var(--field);
   font-size: 15px;
   min-height: 175px;
 }
@@ -149,10 +158,9 @@
 .preview-choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #090b0e;
+  background: var(--field);
   border-radius: 10px;
   padding: 4px;
-  border: 1px solid var(--line);
 }
 .preview-choices button {
   padding: 10px 0;
@@ -174,8 +182,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
-  scrollbar-color: var(--border) transparent;
-  scrollbar-width: thin;
 }
 .trial-result p,
 .preview-entry {
@@ -189,8 +195,9 @@
   white-space: pre-wrap;
   color: var(--ink);
 }
-.preview-entry + .preview-entry {
-  border-top: 1px solid var(--line);
+.preview-entry:nth-child(even) {
+  background: #ffffff06;
+  border-radius: 10px;
 }
 .preview-entry small {
   display: block;
@@ -213,9 +220,6 @@
 }
 .trial-bottom .pill.small {
   min-height: 41px;
-}
-footer.fold {
-  background: radial-gradient(ellipse at 0 100%, #80452638, transparent 64%);
 }
 @media (max-width: 900px) {
   .public-actions {
@@ -250,7 +254,7 @@ footer.fold {
 }
 @media (max-width: 640px) {
   .public-actions {
-    gap: 10px;
+    gap: 8px;
   }
   .public-actions .pill svg {
     display: none;
@@ -306,8 +310,11 @@ footer.fold {
   .public-actions {
     gap: 7px;
   }
+  .public-nav:has(.nav-bell) .brand > span {
+    display: none;
+  }
   .public-actions .nav-bell {
-    width: 32px;
+    width: 34px;
     height: 32px;
   }
   .login-link {
@@ -318,5 +325,11 @@ footer.fold {
   }
   .trial-bottom .pill {
     width: 100%;
+  }
+}
+
+@media (max-width: 395px) {
+  .public-nav:has(.nav-bell) .brand {
+    font-size: 12px;
   }
 }

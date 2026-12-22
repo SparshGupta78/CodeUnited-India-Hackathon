@@ -15,6 +15,8 @@ import { limit, validate } from "@/lib/model";
 import type { Project, ProjectInput } from "@/lib/projects";
 import { useAccount } from "../workspace";
 import Modal from "../modal";
+import { cleanThread } from "@/lib/intake";
+import { IntakeTools } from "../intake-tools";
 import { takeMessage } from "@/lib/preview";
 import { Breadcrumbs } from "../navigation/breadcrumbs";
 import { ReviewProgress } from "../loading";
@@ -57,7 +59,8 @@ export default function Composer({ project, cancel }: { project?: Project; cance
   async function save(mode: ProjectInput["mode"], confirmed = false) {
     if (pending) return;
     setError("");
-    const error = validate(message);
+    const source = mode === "draft" ? message : cleanThread(message).text;
+    const error = validate(source);
     if (!title.trim()) return setError("Give this project a name.");
     if (error && (mode !== "draft" || message.length > limit)) return setError(error);
     if (mode === "ai" && (!ai || !consent))
@@ -68,7 +71,13 @@ export default function Composer({ project, cancel }: { project?: Project; cance
     }
     setReplace(false);
     setPending(mode);
-    const data: ProjectInput = { title, client, message, mode, ...(mode === "ai" ? { consent } : {}) };
+    const data: ProjectInput = {
+      title,
+      client,
+      message: source,
+      mode,
+      ...(mode === "ai" ? { consent } : {}),
+    };
     try {
       const result = project
         ? await api.revise(project.id, project.version, data)
@@ -162,6 +171,14 @@ export default function Composer({ project, cancel }: { project?: Project; cance
                 e.preventDefault();
                 void save(mode);
               }
+            }}
+          />
+          <IntakeTools
+            text={message}
+            set={(s) => {
+              setMessage(s);
+              setConsent(false);
+              setError("");
             }}
           />
           <div id="input-hint">

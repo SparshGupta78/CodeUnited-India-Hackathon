@@ -2,6 +2,12 @@
 
 BriefReady is a full-stack workspace for freelancers and studios. Create an account, save a client request and turn it into a source-linked brief, a deliverables checklist and a reply. Projects start empty and belong to the signed-in account.
 
+## Project team
+
+**Team SDLC** built BriefReady for the CodeUnited India Hackathon. The team members are Sparsh Gupta, Aryan Thakur, Bhaskar Kumar and Shresth Singh.
+
+[View the project on GitHub](https://github.com/SparshGupta78/CodeUnited-India-Hackathon)
+
 ## Run locally
 
 Use Node.js 22.12 or newer, npm and a running MongoDB instance. The repository includes a lockfile. The default MongoDB URI is `mongodb://127.0.0.1:27017/briefready`.
@@ -39,7 +45,13 @@ Visitors can open `/login` or `/signup`, or try their own message at `/#preview`
 4. Select, edit and reorder follow-ups in **Reply**. Copy chat or email text. The brief, checklist and reply each have their own copy action. Nothing is sent automatically.
 5. Return to **Projects** to search, rename, archive, restore or permanently delete a project. Toggle deck view to flip through your own projects. Editing and rerunning a source request replaces its current review after confirmation.
 
-The notification bell shows the latest update for each active project, with up to 20 shown at once. Drafts, finished reviews and completed checklists create updates. Opening one marks it as read and takes you to the project. **Mark all as read** covers all active updates through the last refresh.
+Use **Reply** to create a single-use link for selected questions. The client needs no account. The link expires after seven days or when replaced, revoked, answered, archived or superseded by another request. Share links use the same origin as the website. For clients on other devices, host the application on a reachable HTTPS domain and set `APP_ORIGIN` accordingly. A localhost link only works on the host computer.
+
+Use **Paste client reply** to compare another message with the existing review. **History** records answers, conflicts and changes. New requests stay separate from confirmed tasks. Readiness counts confirmed and excluded details toward the score. Pricing questions weigh twice as much as ordinary open questions and conflicts weigh three times as much. The percentage describes completeness of the review. It cannot predict delivery time or profit.
+
+**Proposal** saves the fee, timeline, approval criteria, assumptions, optional estimates and payment split. Printing or saving a PDF uses the browser’s print dialog and excludes the private calculator. Use the checklist’s CSV download for other task tools. Press Ctrl K or Command K to open search and review actions.
+
+The notification bell shows the latest update for each active project, with up to 20 shown at once. Drafts, reviews, client answers, follow-ups and completed checklists create updates. Opening one marks it as read and takes you to the project. **Mark all as read** covers all active updates through the last refresh.
 
 ## Architecture
 
@@ -51,11 +63,11 @@ The notification bell shows the latest update for each active project, with up t
 - `server/projects/` validates input with Zod and scopes each query to the current account. Version checks prevent stale overwrites. The editor sends changes separately from server-owned source evidence.
 - `server/reviews/` contains the standard English-language analyzer and the optional OpenAI API adapter. Source positions are verified against the exact input. Unsupported AI-only findings remain open for human review.
 - `tests/` and `e2e/` contain synthetic test fixtures and automated checks. No fixtures are seeded into the app.
-- [API reference](docs/api.md) describes the endpoints and stored records. [Artwork notes](docs/artwork.md) include the original image prompts. Fonts come from Fontsource and icons from Lucide.
+- [API reference](docs/api.md) describes the endpoints and stored records. [Artwork notes](docs/artwork.md) explain the gradient pattern and scroll effect. Fonts come from Fontsource and icons from Lucide.
 
 ## Privacy and limits
 
-The server stores project messages, findings and edits in MongoDB until the owner deletes the project. Archiving keeps the data. Keep sensitive information out of client requests. Standard review uses rules on the server. It can miss unusual phrasing, domain-specific work and decisions made in other conversations. Readiness evaluates the original source and cannot be cleared by skipping a question.
+The server stores project messages, findings and edits in MongoDB until the owner deletes the project. Archiving keeps the data. Keep sensitive information out of client requests. Standard review uses rules on the server. It can miss unusual phrasing, domain-specific work and decisions made in other conversations. Reviewing common English and Hinglish phrases uses pattern matching. Select the sender to omit from a pasted conversation and verify the cleaned text. Speech input is optional and depends on the browser. Skipping a question leaves it open. Definite client answers update readiness, while uncertain replies stay open.
 
 Only a consented AI review sends the message to OpenAI. The adapter requests structured output with storage disabled and a 12-second timeout. A provider failure returns a labelled partial review. See [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) for provider retention. No local model is downloaded.
 

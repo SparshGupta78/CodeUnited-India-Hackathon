@@ -37,16 +37,15 @@
   font-size: 14px;
   line-height: 1.6;
   width: 100%;
-  background: #0b0e11;
-  border: 1px solid #3c4145;
+  background: var(--field);
   padding: 13px 16px;
   border-radius: 8px;
   margin-top: 8px;
 }
 .form-stack input:focus,
 .project-search input:focus {
-  outline: none;
-  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .form-stack input::placeholder,
 .project-search input::placeholder {
@@ -92,7 +91,6 @@
 }
 .auth-page small.flex {
   justify-content: center;
-  border-top: 1px solid var(--line);
   padding-top: 19px;
   margin: 0;
 }
@@ -112,12 +110,6 @@
 }
 .project-fields {
   margin-top: 32px;
-}
-.account-btn span {
-  max-width: 14ch;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dashboard {
   max-width: 1170px;
@@ -150,21 +142,23 @@
 }
 .dashboard-tools {
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
   gap: 15px;
 }
 .project-filters {
-  gap: 26px;
+  background: var(--control);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 14px;
 }
 .project-filters button {
-  padding: 23px 0;
+  padding: 11px 17px;
+  border-radius: 10px;
   font-size: 13px;
   color: var(--muted);
-  border-bottom: 2px solid transparent;
   font-weight: 500;
 }
 .project-filters button[aria-pressed="true"] {
-  border-color: var(--accent);
+  background: var(--selected);
   color: var(--ink);
 }
 .project-filters span {
@@ -181,23 +175,22 @@
   color: var(--muted);
 }
 .project-search input {
-  background: var(--color-panel);
+  background: var(--control);
   border-radius: 28px;
-  border: 1px solid var(--line);
   margin: 0;
   padding: 9px 15px 9px 40px;
   width: 250px;
   font-size: 12px;
 }
 .view-toggle {
-  padding: 3px;
+  padding: 4px;
+  background: var(--control);
   gap: 2px;
-  border: 1px solid var(--line);
   border-radius: 24px;
 }
 .view-toggle button[aria-pressed="true"] {
   color: var(--ink);
-  background: #292d32;
+  background: var(--selected);
 }
 .empty-projects {
   margin-top: 34px;
@@ -205,7 +198,6 @@
   border-radius: 14px;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid var(--line);
   position: relative;
   display: flex;
   align-items: center;
@@ -231,12 +223,21 @@
   align-items: center;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) 0.5fr 0.85fr 100px;
   gap: 26px;
-  padding: 25px 4px;
-  border-bottom: 1px solid var(--line);
+  padding: 21px clamp(14px, 1.7vw, 24px);
   font-size: 13px;
+}
+.project-line:not(.eyebrow) {
+  border-radius: 17px;
+  background: var(--glass);
+  margin-bottom: 9px;
+  transition: background-color 0.2s;
+}
+.project-line:not(.eyebrow):hover {
+  background-color: #27323a99;
 }
 .project-line.eyebrow {
   font-size: 10px;
+  margin-top: 12px;
   color: var(--muted);
   padding-block: 17px;
 }
@@ -250,13 +251,24 @@
   display: flex;
   gap: 9px;
   line-height: 1.2;
-  font-size: 22px;
+  font-size: 19px;
+}
+.project-name h2 > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.project-name > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .project-name svg {
   flex: none;
   color: var(--muted);
 }
-.project-name span,
+.project-name > span,
 .project-state span {
   display: block;
   color: var(--muted);
@@ -316,16 +328,7 @@
 .save-row [role="status"] svg {
   color: #8dc1bf;
 }
-.review-shell .review-heading {
-  padding-top: 22px;
-}
-.review-heading > div:first-child {
-  min-width: 0;
-  max-width: 75%;
-}
-.workspace .sitebar .text-btn svg {
-  display: block;
-}
+
 @media (max-width: 950px) {
   .dashboard {
     width: 92%;
@@ -355,15 +358,14 @@
   .project-fields {
     margin-top: 26px;
   }
-  .review-heading > div:first-child {
-    max-width: 100%;
-  }
+
   .project-line.eyebrow {
     display: none;
   }
   .project-line {
     grid-template-columns: minmax(0, 1fr) 110px;
     gap: 13px 12px;
+    margin-top: 10px;
   }
   .project-line .tools {
     grid-column: 2;
@@ -420,7 +422,8 @@
   .dashboard-tools {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 4px;
+    gap: 12px;
+    margin-bottom: 18px;
   }
   .project-search {
     flex: 1;
@@ -428,10 +431,14 @@
   }
   .project-search input {
     width: 100%;
-    font-size: 13px;
+    padding-right: 7px;
+  }
+  .project-search input::placeholder {
+    font-size: 12px;
   }
   .project-filters button {
-    padding: 15px 0;
+    flex: 1;
+    padding: 10px 6px;
   }
   .empty-projects {
     margin-top: 23px;
@@ -440,14 +447,6 @@
   .project-state span {
     display: block;
     margin-left: 0;
-  }
-  .workspace .account-btn {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-  }
-  .account-btn span {
-    display: none;
   }
   .project-deck {
     padding-inline: 2%;
@@ -458,9 +457,7 @@
   .project-deck .deck-line {
     flex-wrap: wrap;
   }
-  .workspace .review-heading h1 {
-    font-size: 32px;
-  }
+
   .composer .compose-right .pill {
     margin: 0;
   }
@@ -479,10 +476,11 @@
   .dashboard-head h1 {
     font-size: 30px;
   }
-  .project-search input {
+  .project-search input::placeholder {
     font-size: 11px;
   }
-  .workspace .sitebar > div {
-    gap: 8px;
+  .project-name h2 {
+    font-size: 16px;
+    gap: 4px;
   }
 }

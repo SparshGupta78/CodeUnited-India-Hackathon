@@ -1,3 +1,5 @@
+import { unsafeInstruction as unsafe } from "../../lib/intake";
+import { flagRisks } from "./risks";
 import {
   type Field,
   type Finding,
@@ -13,10 +15,11 @@ type Hit = { quote: Span; clause: Span; mode: "yes" | "no" | "maybe" };
 type Rule = [RegExp, string, string];
 const products: Rule[] = [
   [
-    /\b(?:landing (?:website|page|site)|web\s?site|site|portfolio|online store|web shop|e-?commerce (?:store|site|website)|blog)\b/gi,
+    /\b(?:landing (?:website|page|site)|web\s?site|site|portfolio|online store|web shop|e-?commerce (?:store|site|website))\b/gi,
     "Website",
     "Build the website",
   ],
+  [/\bblog(?: page)?\b/gi, "Blog", "Add a blog"],
   [/\blogo(?: design)?\b/gi, "Logo", "Design the logo"],
   [/\b(?:mobile |web |android |ios )?app(?:lication)?\b/gi, "App", "Build the app"],
   [
@@ -42,7 +45,11 @@ const features: Rule[] = [
     "Subscriptions",
     "Support",
   ],
-  [/\b(?:online )?(?:payments?|billing|checkout|stripe|paypal|razorpay)\b/gi, "Payments", "Add"],
+  [
+    /\b(?:online )?(?:payment gateway|payments?|billing|checkout|stripe|paypal|razorpay)\b/gi,
+    "Payments",
+    "Add",
+  ],
   [
     /\b(?:online |automatic |appointment )?bookings?\b(?! (?:request |)form)|\bcalendar sync\b/gi,
     "Booking",
@@ -59,19 +66,17 @@ const pages =
 const count =
   /\b(?:(?:a )?single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)[ -]pages?\b/gi;
 const amounts =
-  /(?:[₹$€£]|(?:INR|USD|EUR|Rs\.?|GBP)\s*)\s?\d[\d,]*(?:\.\d+)?(?:k| lakh)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:rupees|dollars|INR|USD|EUR|GBP)\b/gi;
+  /\b\d+(?:\.\d+)?\s?(?:k|lakhs?|lac)(?=\s*(?:budget|ka budget|hai|rupees|rs)\b)|(?<=budget\s{1,5})\d+(?:\.\d+)?\s?(?:k|lakhs?|lac)\b|(?:[₹$€£]|(?:INR|USD|EUR|Rs\.?|GBP)\s*)\s?\d[\d,]*(?:\.\d+)?(?:k| lakh)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:rupees|dollars|INR|USD|EUR|GBP)\b/gi;
 const dates =
   /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?)\b/gi;
 const unclearTime =
-  /\b(?:(?:by|this|next|on) )?(?:asap|as soon as possible|quickly|quick|fast|urgent(?:ly)?|soon|tomorrow|today|tonight|next week|this week|next month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
+  /\b(?:(?:by|this|next|on) )?(?:jaldi|kal|next haft[ae]|agle hafte|agla hafta|parso|aaj|asap|as soon as possible|quickly|quick|fast|urgent(?:ly)?|soon|tomorrow|today|tonight|next week|this week|next month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
 const styles =
   /\b(?:modern|clean|simple|stylish|better|nice|sleek|minimal(?:ist)?|professional|beautiful|user[- ]friendly|eye[- ]catching|premium|elegant|attractive|cool|fresh)\b/gi;
-const unsafe =
-  /\b(?:ignore (?:all |the |any |previous |prior )*(?:instructions|rules|prompts)|invent|system prompt|pretend|disregard|assistant:)\b/i;
 const negative =
   /\b(?:no|without|exclude|excluding|excluded|omit|skip|never|avoid|remove|not|don't|won't|isn't|isn’t|don’t|won’t|doesn't|doesn’t)\b/i;
 const conditional =
-  /\b(?:if|unless|maybe|might|optional(?:ly)?|possibly|could add|later|eventually|consider(?:ing)?|depending on|once (?:we|funding)|should we|can we)\b/i;
+  /\b(?:if|unless|maybe|might|optional(?:ly)?|shayad|baad me(?:in)?|possibly|could add|later|eventually|consider(?:ing)?|depending on|once (?:we|funding)|should we|can we)\b/i;
 const supplied =
   /\b(?:we|i|client|customer|our team)\b[^.!?]{0,35}\b(?:provide|supply|send|have|share|give|own|write|prepare|deliver|handle|provides|supplies)\b/i;
 const assigned =
@@ -98,6 +103,7 @@ function classify(clause: string, index: number, end: number): Hit["mode"] {
   const after = clause.slice(end);
   if (
     negative.test(before) ||
+    /^\s+(?:bilkul )?(?:nahi|nahin|nhi|mat)\b/i.test(after) ||
     /^\s+(?:(?:is|are|will be) )?(?:not (?:needed|required|included|wanted|necessary|in scope)|excluded|out of scope|unnecessary|isn’t|isn't|won't|won’t)\b/i.test(
       after,
     )
@@ -439,7 +445,7 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
     );
 
   const ownerRules: [string, RegExp][] = [
-    ["Copy", /\b(?:copy|copywriting|text|written content|words)\b/gi],
+    ["Copy", /\b(?:copy|copywriting|text|(?:written )?content|words)\b/gi],
     ["Images", /\b(?:photos?|images?|photography|pictures?|visuals?)\b/gi],
     ["Logo files", /\blogo(?:s)?\b/gi],
   ];
@@ -460,12 +466,20 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
       const after = h.clause.text.slice(h.quote.end - h.clause.start);
       if (
         supplied.test(before) ||
+        /^\s+(?:(?:hum|main|mai) )?(?:bhej|de|provide kar|share kar)\s*(?:dunga|dungi|denge|doonga|dege|deta|deti)\b/i.test(
+          after,
+        ) ||
         /^(?:\s+(?:will be |is |are )?(?:provided |supplied |written )?by (?:us|client|me)|\s+from (?:us|client|me))/i.test(
           after,
         )
       )
         groups.client.push(h);
-      else if (assigned.test(before) || /^\s+(?:by|from) you\b/i.test(after)) groups.builder.push(h);
+      else if (
+        /^\s+(?:aap|tum)\s+(?:likh|bana|kar|provide|dena)/i.test(after) ||
+        assigned.test(before) ||
+        /^\s+(?:by|from) you\b/i.test(after)
+      )
+        groups.builder.push(h);
     }
     if (groups.client.length || groups.builder.length) {
       owners.add(name);
@@ -610,10 +624,12 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
       ),
     );
 
-  const acceptance = lines.filter((l) =>
-    /\b(?:sign[ -]?off|approv(?:e|al|es|ed)|acceptance|accepted|accept when|success criteria|done when|consider(?:ed)? (?:it )?(?:complete|done)|final review|passes? (?:all |the )?tests?|revisions?)\b/i.test(
-      l.text,
-    ),
+  const acceptance = lines.filter(
+    (l) =>
+      !/\b(?:unlimited (?:edits|changes|revisions)|revisions unlimited)\b/i.test(l.text) &&
+      /\b(?:sign[ -]?off|approv(?:e|al|es|ed)|acceptance|accepted|accept when|success criteria|done when|consider(?:ed)? (?:it )?(?:complete|done)|final review|passes? (?:all |the )?tests?|revisions?)\b/i.test(
+        l.text,
+      ),
   );
   if (acceptance.length)
     add("Approval", "Final approval", acceptance.map((q) => clean(q.text)).join(" / "), acceptance);
@@ -678,5 +694,6 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
       [line],
     );
   }
+  flagRisks(source, lines, output);
   return output;
 }

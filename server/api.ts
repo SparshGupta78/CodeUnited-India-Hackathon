@@ -1,3 +1,4 @@
+import { publicShares } from "./projects/sharing";
 import express from "express";
 import { authRoutes } from "./auth/routes";
 import { identify } from "./auth/sessions";
@@ -33,6 +34,7 @@ export function api(db: Database) {
       .parse(req.body);
     res.json({ findings: scan(message) });
   });
+  router.use("/share", publicShares(db));
   router.use("/auth", authRoutes(db));
   router.use("/notifications", notifications(db));
   router.use("/projects", projectRoutes(db));

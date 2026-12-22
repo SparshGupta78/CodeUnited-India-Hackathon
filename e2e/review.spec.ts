@@ -27,12 +27,15 @@ async function signUp(request: APIRequestContext) {
 
 // Populate the deck via the repository so the UI test doesn't spend the
 // shared review request quota needed by the API validation tests.
-async function createDeck(ownerId: string) {
+async function createDeck(
+  ownerId: string,
+  messages = [samples[1].message, samples[1].message, samples[1].message],
+) {
   const db = await connectDatabase(testDatabase);
   try {
     const repo = projectsFor(db, ownerId);
-    for (const title of ["First", "Second", "Third"]) {
-      const input = { title, client: "Clinic", message: samples[1].message };
+    for (const [index, message] of messages.entries()) {
+      const input = { title: ["First", "Second", "Third"][index], client: "Clinic", message };
       const review = await analyze({ ...input, mode: "standard" });
       await repo.create({ ...input, review, ...stats(review) });
     }
@@ -359,6 +362,16 @@ test("workspace shows loading and skeleton states while fetching the session, li
     review();
   }
   await expect(page.locator("h1")).toContainText(project.title);
+  const searchReady = await pauseRequest(page, "**/api/projects?*");
+  await button(page, "Find a project or action").click();
+  try {
+    await expect(page.locator(".skeleton-search")).toContainText("Searching projects");
+    await expect(page.getByText("No matches yet.")).toHaveCount(0);
+  } finally {
+    searchReady();
+  }
+  await expect(button(page, project.title)).toBeVisible();
+  await expect(page.locator(".skeleton-search")).toHaveCount(0);
 });
 
 test("notifications belong to the account and read status survives navigation without changing edits", async ({
@@ -379,7 +392,10 @@ test("notifications belong to the account and read status survives navigation wi
   await page.goto("/workspace");
   await button(page, "Notifications").click();
   await expect(page.locator(".read-actions")).toContainText("2 unread");
-  await page.getByRole("dialog").getByRole("button", { name: /First brief/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /First brief/ })
+    .click();
   await expect(page.locator("h1")).toContainText(one.title);
   expect((await inbox()).unread).toBe(1);
   expect((await (await page.request.get("/api/projects/" + one.id)).json()).version).toBe(one.version);
@@ -402,4 +418,273 @@ test("notifications belong to the account and read status survives navigation wi
     data: { archived: true, version: two.version },
   });
   expect((await inbox()).items.map((item: { projectId: string }) => item.projectId)).toEqual([one.id]);
+});
+
+test("a client can answer only selected questions and the open project, revisions and saved proposal stay in sync", async ({
+  page,
+  browser,
+}) => {
+  await signUp(page.request);
+  const project = await submit(
+    page.request,
+    "Private project",
+    "We need a website with a contact form. No blog. No login. We supply all content.",
+  );
+  const path = "/api/projects/" + project.id;
+  await page.goto("/workspace/" + project.id);
+  await tab(page, "Reply").click();
+  await page.getByLabel("Include question 1", { exact: true }).uncheck();
+  await button(page, "Firm boundary").click();
+  await expect(page.locator(".preview")).toContainText("extra work");
+  await saved(page);
+  const shareReady = await pauseRequest(page, "**" + path + "/share");
+  await button(page, "Create client link").click();
+  try {
+    await expect(page.locator(".client-link [aria-busy=true]")).toContainText("Creating link");
+    await expect(page.locator(".client-link [aria-busy=true]")).toBeDisabled();
+  } finally {
+    shareReady();
+  }
+  const url = await page.getByLabel("Client answer link").inputValue();
+  const client = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    const apiURL = url.replace("/share/", "/api/share/");
+    const result = await (await client.request.get(apiURL)).json();
+    const record = await (await page.request.get(path)).json();
+    expect(result).toEqual({
+      questions: record.review.editor.list
+        .filter((q: { selected: boolean }) => q.selected)
+        .map((q: { prompt: string }) => q.prompt),
+    });
+    expect(result.questions.length).toBeGreaterThan(0);
+    await client.goto(url);
+    await expect(client.locator("body")).not.toContainText("Private project");
+    await expect(client.locator("section")).toHaveCount(result.questions.length);
+    await client.locator("textarea").first().fill("Approved by the design team");
+    await button(client, "Send answers").click();
+    await expect(client.getByRole("heading")).toContainText("Answers sent");
+    expect((await client.request.get(apiURL)).status()).toBe(410);
+    expect((await client.request.post(apiURL, { data: { answers: ["retry"] } })).status()).toBe(410);
+    await page.bringToFront();
+    await expect(page.locator(".latest")).toContainText("Client answers", { timeout: 8000 });
+    await expect(page.locator(".finding").filter({ hasText: "Client answer" }).first()).toContainText(
+      "Confirmed",
+    );
+    await button(page, "Notifications").click();
+    await expect(page.locator(".update-link")).toContainText("client sent answers");
+    await button(page, "Close notifications").click();
+  } finally {
+    await client.close();
+  }
+  await button(page, "Paste client reply").click();
+  await page
+    .getByLabel("Client reply", { exact: true })
+    .fill("Launch by 15 March 2027. Also add Razorpay and dark mode. Include a blog page.");
+  await button(page, "Add to review").click();
+  await expect(page.locator(".latest")).toContainText("2 added");
+  await expect(page.locator(".latest")).toContainText("1 conflict");
+  await page.reload();
+  await page.locator(".latest").click();
+  await expect(page.getByRole("dialog")).toContainText("15 March 2027");
+  await expect(page.getByRole("dialog")).toContainText("Approved by the design team");
+  await button(page, "Close").click();
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Find by name").fill("Conflicts");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".finding")).toHaveCount(1);
+  await expect(page.locator(".finding")).toContainText("Blog");
+  await tab(page, "Checklist").click();
+  const download = page.waitForEvent("download");
+  await button(page, "Download CSV").click();
+  expect((await download).suggestedFilename()).toContain(".csv");
+  await button(page, "Proposal").click();
+  await page.getByLabel("Your quote").fill("60000");
+  await page.getByLabel("Assumptions and responsibilities").fill("Client provides files");
+  await expect(page.locator(".paper .outside")).toContainText("No login");
+  await expect(page.locator(".paper")).not.toContainText("Razorpay");
+  await expect(page.locator(".payment").first()).toContainText("24,000");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".paper")).toBeVisible();
+  await expect(page.locator(".proposal-fields")).toBeHidden();
+  expect((await page.pdf()).length).toBeGreaterThan(1000);
+  await page.emulateMedia({ media: "screen" });
+  const proposalReady = await pauseRequest(page, "**" + path + "/proposal");
+  await button(page, "Save").click();
+  try {
+    await expect(page.locator(".proposal-actions [aria-busy=true]")).toContainText("Saving");
+    await expect(page.locator(".proposal-fields")).toHaveAttribute("inert");
+  } finally {
+    proposalReady();
+  }
+  await expect(page.locator(".review-grid")).toBeVisible();
+  await page.reload();
+  await button(page, "Proposal").click();
+  await expect(page.getByLabel("Your quote")).toHaveValue("60000");
+  await expect(page.locator(".paper")).toContainText("Client provides files");
+});
+
+test("replacement, revocation, expiry, archive and concurrent submissions enforce link access", async ({
+  page,
+  request,
+}) => {
+  const [project, another] = await createDeck(await signUp(page.request));
+  const path = "/api/projects/" + project.id;
+  const share = async () => {
+    const result = await page.request.post(path + "/share", { data: { version: 1 } });
+    expect(result.status()).toBe(201);
+    return "/api/share/" + (await result.json()).token;
+  };
+  const first = await share();
+  const second = await share();
+  expect((await request.get(first)).status()).toBe(410);
+  expect((await request.delete(path + "/share", { data: {} })).status()).toBe(401);
+  expect((await page.request.delete(path + "/share", { data: {} })).status()).toBe(204);
+  expect((await request.get(second)).status()).toBe(410);
+  const expired = await share();
+  const db = await connectDatabase(testDatabase);
+  try {
+    await db.projects.updateOne({ _id: project.id }, { $set: { "share.expires": new Date(0) } });
+  } finally {
+    await db.close();
+  }
+  expect((await request.get(expired)).status()).toBe(410);
+  const latest = await share();
+  const { questions } = await (await request.get(latest)).json();
+  expect((await request.post(latest, { data: { answers: [] } })).status()).toBe(400);
+  const post = () => request.post(latest, { data: { answers: questions.map(() => "Not sure yet") } });
+  const responses = await Promise.all([post(), post()]);
+  expect(responses.filter((r) => r.status() === 204)).toHaveLength(1);
+  expect((await (await page.request.get(path)).json()).history).toHaveLength(1);
+  const otherPath = "/api/projects/" + another.id;
+  const archived = await (
+    await page.request.post(otherPath + "/share", { data: { version: 1 } })
+  ).json();
+  expect((await page.request.patch(otherPath, { data: { archived: true, version: 1 } })).ok()).toBe(
+    true,
+  );
+  expect((await request.get("/api/share/" + archived.token)).status()).toBe(410);
+});
+
+test("review guides a vague request, groups shared questions and shows the next step for a complete brief", async ({
+  page,
+}) => {
+  const records = await createDeck(await signUp(page.request), [
+    "Please help.",
+    "Build a modern website quickly.",
+    "Design a logo. Supply PNG and SVG. Deadline 2027-06-01. Budget $250. Sign-off after two revisions.",
+  ]);
+  const visit = async (title: string) => {
+    const project = records.find((p) => p.title === title)!;
+    await page.goto("/workspace/" + project.id);
+    await expect(page.locator(".next-step")).toBeVisible();
+  };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await visit("First");
+  await expect(page.locator(".suggested-question")).toHaveCount(1);
+  await expect(page.locator(".hint,.detail-filter,.score-dial")).toHaveCount(0);
+  await expect(page.locator(".crumb-project")).toBeVisible();
+  await expect(page.locator(".crumbs").getByRole("link", { name: "Home" })).toBeVisible();
+  await button(page, "Client message").click();
+  await expect(page.getByRole("dialog")).toContainText("Please help.");
+  await page.keyboard.press("Escape");
+  await button(page, "Prepare reply").click();
+  await expect(tab(page, "Reply")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".client-link")).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await visit("Second");
+  await expect(page.locator(".title-toggle")).toHaveCount(0);
+  await expect(
+    page.getByText("Which pages do you need, and what should visitors be able to do?", { exact: true }),
+  ).toHaveCount(1);
+  await page.getByLabel("Filter details").selectOption("Confirmed");
+  await expect(page.locator(".finding")).toHaveCount(1);
+  await expect(page.locator(".finding")).toContainText("Build the website");
+  await page.locator(".quote-score").click();
+  await expect(page.getByRole("dialog")).toContainText("Quote readiness");
+  await page.keyboard.press("Escape");
+  await visit("Third");
+  await expect(page.locator(".next-step")).toContainText("Ready to prepare a quote");
+  await button(page, "Review brief").click();
+  await expect(tab(page, "Brief")).toHaveAttribute("aria-selected", "true");
+});
+
+test("landing page explains the project, credits Team SDLC and links to its repository", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Features" }).click();
+  const detail = page.locator("#feature-detail");
+  await expect(detail).toContainText("Hinglish");
+  for (const [name, text] of [
+    ["Collect client answers", "one-time link"],
+    ["Track changes", "History"],
+    ["Prepare a proposal", "payment stages"],
+  ]) {
+    await button(page, name).click();
+    await expect(button(page, name)).toHaveAttribute("aria-pressed", "true");
+    await expect(detail).toContainText(text);
+  }
+  await nav.getByRole("link", { name: "Team" }).click();
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("heading", { name: "Team SDLC" })).toBeInViewport();
+  const team = footer.getByRole("listitem");
+  await expect(team).toHaveCount(4);
+  for (const member of ["Sparsh Gupta", "Aryan Thakur", "Bhaskar Kumar", "Shresth Singh"]) {
+    await expect(team.filter({ hasText: member })).toBeVisible();
+  }
+  await expect(footer.getByRole("link", { name: "View on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/SparshGupta78/CodeUnited-India-Hackathon",
+  );
+  await page.setViewportSize({ width: 320, height: 660 });
+  await button(page, "Menu").click();
+  await page.getByRole("navigation", { name: "Mobile" }).getByRole("link", { name: "Team" }).click();
+  await expect(team.last()).toBeInViewport();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+  await footer.getByRole("link", { name: "Back to top" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+});
+
+test("phone navigation keeps sign-in, search and account tools accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const login = page.getByRole("link", { name: "Log in", exact: true });
+  await expect(login).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Sign up", exact: true })).toBeInViewport();
+  await page.evaluate(() => document.fonts.ready);
+  expect(
+    await login.evaluate((link) => {
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      return text.getClientRects().length;
+    }),
+  ).toBe(1);
+  const menu = button(page, "Menu");
+  await menu.click();
+  const navigation = page.getByRole("navigation", { name: "Mobile" });
+  await expect(navigation).toBeVisible();
+  await navigation.getByRole("link", { name: "FAQ" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await navigation.getByRole("link", { name: "Try it" }).click();
+  await expect(page.locator("#preview")).toBeInViewport();
+  await expect(navigation).toBeHidden();
+  await signUp(page.request);
+  await page.goto("/workspace");
+  await expect(page.locator(".avatar")).toHaveText("TF");
+  for (const label of ["Find a project or action", "Notifications", "Help", "Account"]) {
+    const trigger = button(page, label);
+    await expect(trigger).toBeInViewport();
+    await trigger.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });

@@ -1,4 +1,12 @@
-import { Layers3 } from "lucide-react";
+import { Layers3, LoaderCircle } from "lucide-react";
+
+export function Pending({ label, announce = true }: { label: string; announce?: boolean }) {
+  return (
+    <span className="pending-label" role={announce ? "status" : undefined}>
+      <LoaderCircle aria-hidden="true" size={15} className="animate-spin" /> {label}…
+    </span>
+  );
+}
 
 export function LoadingPage({ label = "Opening BriefReady" }: { label?: string }) {
   return (
@@ -24,16 +32,20 @@ export function LoadingPage({ label = "Opening BriefReady" }: { label?: string }
   );
 }
 
-export function Skeleton({ type }: { type: "list" | "review" | "inbox" | "preview" }) {
+export function Skeleton({ type }: { type: "list" | "review" | "inbox" | "preview" | "search" }) {
   const description = {
     list: "Loading your projects",
     review: "Opening your review",
     inbox: "Checking for updates",
     preview: "Preparing your preview",
+    search: "Searching projects",
   };
   return (
     <div role="status" className={"skeleton skeleton-" + type}>
-      <span className="sr-only">{description[type]}</span>
+      <span className="skeleton-label">
+        <LoaderCircle aria-hidden="true" size={15} className="animate-spin" />
+        {description[type]}…
+      </span>
       {type === "review" && (
         <div aria-hidden="true" className="skeleton-title">
           <i />

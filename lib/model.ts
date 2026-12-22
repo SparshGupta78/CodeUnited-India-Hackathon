@@ -24,6 +24,9 @@ export type Finding = {
   value: string;
   task?: boolean;
   excluded?: boolean;
+  risk?: string;
+  proposal?: string;
+  answered?: boolean;
   issue?: Issue;
 };
 export type Suggestion = { field: Field; quote: string; status: "Confirmed" | "Unclear" };

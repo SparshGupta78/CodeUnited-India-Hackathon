@@ -1,9 +1,13 @@
-import { ArrowDown, ArrowUp, ArrowUpRight, Plus, ShieldCheck, PanelTop } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Plus, ShieldCheck, PanelTop } from "lucide-react";
+import { PortalArt } from "@/components/portal-art";
 import { Motion } from "@/components/landing";
 import { SiteHeader } from "@/components/navigation/site-header";
+import { SiteFooter } from "@/components/navigation/site-footer";
+import { ProjectFeatures } from "@/components/project-features";
 import { Preview } from "@/components/preview";
 import "./landing.css";
 import "./service.css";
+import "./about.css";
 
 const steps = [
   [
@@ -18,8 +22,8 @@ const steps = [
   ],
   [
     "03",
-    "Send a clear reply",
-    "Pick the questions you need answered before you give a price. Copy a chat reply or a more formal email and send it yourself.",
+    "Agree on the work",
+    "Send selected questions by link or paste the reply. Check what changed, then print a proposal with your price and payment stages.",
   ],
 ];
 const faq = [
@@ -29,7 +33,7 @@ const faq = [
   ],
   [
     "What kinds of requests work well?",
-    "BriefReady works best with English messages about websites, apps and design projects. It can miss unusual wording and anything agreed on a call, so check the draft against your own notes.",
+    "Use English or common Hinglish phrases about websites, apps and design projects. For a pasted conversation, choose your name to leave out your own replies. Always check the draft for missed details.",
   ],
   [
     "What happens to my client’s message?",
@@ -41,151 +45,129 @@ const faq = [
   ],
   [
     "Does BriefReady tell me what to charge?",
-    "You set the price. BriefReady helps you spot decisions that could change it, such as who writes the copy or whether a booking needs to be confirmed online.",
+    "You set the price. In Proposal, enter your hourly rate and hours. Compare optional work, choose the final fee, then save a PDF with payment milestones and exclusions.",
   ],
   [
     "Will my client see my notes?",
-    "No. Your brief and checklist stay in your account. You choose what to copy and where to send it.",
+    "Your brief, checklist and rate stay in your account. Anyone with a client link can see the selected questions. The link closes after one submission or seven days. You can close it sooner.",
   ],
 ];
 export default function Home() {
   return (
-    <main id="top">
-      <Motion />
-      <SiteHeader />
-      <section className="portal" aria-label="BriefReady">
-        <div className="stage">
-          <div className="inside" aria-hidden="true" />
-          <div className="wash" />
-          <div className="veil" />
-          <div className="door left-door" />
-          <div className="door right-door" />
-          <div className="hero-content">
-            <div className="hero-kicker eyebrow">
-              <i />
-              For freelancers &amp; studios
-              <i />
-            </div>
-            <h1 aria-label="BriefReady">
-              <span>Brief</span>
-              <span>
-                Ready<b>.</b>
-              </span>
-            </h1>
-            <div className="intro">
-              <p>
-                Turn a client message into a project brief, a task list
-                <br className="desktop-break" /> and the questions to ask before you quote.
-              </p>
-              <div className="actions">
-                <a className="pill primary" href="/workspace/new">
-                  Start a review <ArrowUpRight size={19} />
-                </a>
-                <a className="pill projects-link" href="#preview">
-                  <PanelTop size={17} />
-                  Try it now
-                </a>
+    <>
+      <main id="top">
+        <Motion />
+        <SiteHeader />
+        <section className="portal" aria-label="BriefReady">
+          <div className="stage">
+            <PortalArt />
+            <div className="hero-content">
+              <div className="hero-kicker eyebrow">
+                <i />
+                For freelancers &amp; studios
+                <i />
+              </div>
+              <h1 aria-label="BriefReady">
+                <span>Brief</span>
+                <span>
+                  Ready<b>.</b>
+                </span>
+              </h1>
+              <div className="intro">
+                <p>
+                  Turn a client message into a project brief, a task list
+                  <br className="desktop-break" /> and the questions to ask before you quote.
+                </p>
+                <div className="actions">
+                  <a className="pill primary" href="/workspace/new">
+                    Start a review <ArrowUpRight size={19} />
+                  </a>
+                  <a className="pill projects-link" href="#preview">
+                    <PanelTop size={17} />
+                    Try it now
+                  </a>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="hero-base eyebrow">
-            <a href="#how" className="flex items-center gap-3">
-              <span className="down">
-                <ArrowDown size={17} />
+            <div className="hero-base eyebrow">
+              <a href="#how" className="flex items-center gap-3">
+                <span className="down">
+                  <ArrowDown size={17} />
+                </span>
+                How it works
+              </a>
+              <span className="flex items-center gap-2">
+                <ShieldCheck size={16} />
+                Private by default
               </span>
-              How it works
-            </a>
-            <span className="flex items-center gap-2">
-              <ShieldCheck size={16} />
-              Private by default
-            </span>
+            </div>
           </div>
-        </div>
-      </section>
-      <section id="how" className="statement fold">
-        <div className="orbit" aria-hidden="true">
-          <svg viewBox="0 0 500 500" fill="none">
-            {Array.from({ length: 34 }, (_, i) => (
-              <ellipse
-                key={i}
-                cx="250"
-                cy="250"
-                rx={200 - i * 1.4}
-                ry={64 + i * 2.6}
-                transform={"rotate(" + i * 5 + " 250 250)"}
-                stroke={i < 19 ? "#e8913c" : "#6aa4a8"}
-                strokeWidth=".8"
-              />
-            ))}
-          </svg>
-        </div>
-        <div className="wrap">
-          <div className="section-label eyebrow">How it works</div>
-          <h2 data-reveal>
-            Know what you’re agreeing to <em>before you quote.</em>
-          </h2>
-          <p className="how-detail" data-reveal>
-            A client asks for a booking form. Do they need a simple way to request a time, or a calendar
-            that confirms each appointment? That one answer can change the whole job.
-          </p>
-          <div className="steps">
-            {steps.map(([n, title, desc]) => (
-              <div key={n} data-reveal>
-                <span className="numeral">{n}</span>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </div>
-            ))}
+        </section>
+        <section id="how" className="statement fold">
+          <div className="orbit" aria-hidden="true">
+            <svg viewBox="0 0 500 500" fill="none">
+              {Array.from({ length: 34 }, (_, i) => (
+                <ellipse
+                  key={i}
+                  cx="250"
+                  cy="250"
+                  rx={200 - i * 1.4}
+                  ry={64 + i * 2.6}
+                  transform={"rotate(" + i * 5 + " 250 250)"}
+                  stroke={i < 19 ? "#e8913c" : "#6aa4a8"}
+                  strokeWidth=".8"
+                />
+              ))}
+            </svg>
           </div>
-        </div>
-      </section>
-      <Preview />
-      <section className="fold" id="faq">
-        <div className="wrap faq">
-          <div>
-            <div className="section-label eyebrow">FAQ</div>
-            <h2>
-              Good to
-              <br />
-              know<span className="amber">.</span>
+          <div className="wrap">
+            <div className="section-label eyebrow">How it works</div>
+            <h2 data-reveal>
+              Know what you’re agreeing to <em>before you quote.</em>
             </h2>
+            <p className="how-detail" data-reveal>
+              A client asks for a booking form. Do they need a simple way to request a time, or a
+              calendar that confirms each appointment? That one answer can change the whole job.
+            </p>
+            <div className="steps">
+              {steps.map(([n, title, desc]) => (
+                <div key={n} data-reveal>
+                  <span className="numeral">{n}</span>
+                  <h3>{title}</h3>
+                  <p>{desc}</p>
+                </div>
+              ))}
+            </div>
           </div>
-          <div>
-            {faq.map(([q, a], i) => (
-              <details key={q} data-reveal>
-                <summary>
-                  <span className="eyebrow amber">0{i + 1}</span>
-                  {q}
-                  <Plus size={22} />
-                </summary>
-                <p>{a}</p>
-              </details>
-            ))}
+        </section>
+        <Preview />
+        <ProjectFeatures />
+        <section className="fold" id="faq">
+          <div className="wrap faq">
+            <div>
+              <div className="section-label eyebrow">FAQ</div>
+              <h2>
+                Good to
+                <br />
+                know<span className="amber">.</span>
+              </h2>
+            </div>
+            <div>
+              {faq.map(([q, a], i) => (
+                <details key={q} data-reveal>
+                  <summary>
+                    <span className="eyebrow amber">0{i + 1}</span>
+                    {q}
+                    <Plus size={22} />
+                  </summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
-      <footer className="fold">
-        <div className="wrap flex flex-wrap justify-between items-center gap-8">
-          <div>
-            <h2>
-              Got a message<span className="amber">?</span>
-            </h2>
-            <p>Keep each client’s brief, tasks and reply together.</p>
-          </div>
-          <a className="pill primary" href="/workspace/new">
-            Start a review <ArrowUpRight size={19} />
-          </a>
-          <div className="footer-line eyebrow">
-            <span>BriefReady &copy; {new Date().getFullYear()}</span>
-            <a href="#top" className="flex items-center gap-2">
-              Back to top <ArrowUp size={15} />
-            </a>
-          </div>
-        </div>
-        <div className="endmark" aria-hidden="true">
-          BriefReady<span className="amber">.</span>
-        </div>
-      </footer>
-    </main>
+        </section>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

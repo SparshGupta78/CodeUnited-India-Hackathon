@@ -1,5 +1,7 @@
 "use client";
 
+import { sections } from "@/lib/site";
+
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "@/lib/api";
@@ -28,9 +30,11 @@ export function SiteHeader() {
     <header className="sitebar public-nav">
       <Brand />
       <nav className="desktop-nav" aria-label="Main">
-        <a href="#how">How it works</a>
-        <a href="#preview">Try it</a>
-        <a href="#faq">FAQ</a>
+        {sections.map(({ href, label }) => (
+          <a key={href} href={href}>
+            {label}
+          </a>
+        ))}
       </nav>
       <div className="public-actions">
         {signedIn ? (

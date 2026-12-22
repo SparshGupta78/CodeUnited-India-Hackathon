@@ -1,26 +1,59 @@
 "use client";
 
+import { sections } from "@/lib/site";
+
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Menu, X, MoveHorizontal } from "lucide-react";
 import { projectStatus, type ProjectSummary } from "@/lib/projects";
 
 export function MobileNav() {
   const [open, toggle] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) toggle(false);
+    };
+    const desktop = matchMedia("(min-width: 901px)");
+    const close = () => toggle(false);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    desktop.addEventListener("change", close);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      desktop.removeEventListener("change", close);
+    };
+  }, [open]);
   return (
     <div
+      ref={menu}
       className="mobile-nav"
       onKeyDown={(e) => {
-        if (e.key === "Escape") toggle(false);
+        if (e.key === "Escape" && open) {
+          toggle(false);
+          trigger.current?.focus();
+        }
       }}
     >
-      <button aria-label="Menu" aria-expanded={open} onClick={() => toggle(!open)}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-controls={open ? "mobile-links" : undefined}
+        onClick={() => toggle(!open)}
+      >
         {open ? <X /> : <Menu />}
       </button>
       {open && (
-        <nav aria-label="Mobile" onClick={() => toggle(false)}>
-          <a href="#how">How it works</a>
-          <a href="#preview">Try it</a>
-          <a href="#faq">FAQ</a>
+        <nav id="mobile-links" aria-label="Mobile" onClick={() => toggle(false)}>
+          {sections.map(({ href, label }) => (
+            <a key={href} href={href}>
+              {label}
+            </a>
+          ))}
         </nav>
       )}
     </div>

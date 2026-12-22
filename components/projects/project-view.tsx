@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { api, describe } from "@/lib/api";
 import type { Project, Confirmation } from "@/lib/projects";
 import { Skeleton } from "../loading";
+import { activityChanged } from "../navigation/notifications";
+import { notify } from "../navigation/toasts";
 import Review from "../review";
 import Modal from "../modal";
 import Composer from "./composer";
@@ -23,6 +25,52 @@ export default function ProjectView({ id }: { id: string }) {
       });
     return () => cancel.abort();
   }, [id]);
+  const [epoch, bump] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    if (!project?.review || editing) return;
+    let live = true,
+      checking = false;
+    const check = async () => {
+      if (!live || checking || document.hidden) return;
+      checking = true;
+      try {
+        const event = await api.activity(id);
+        if (
+          !live ||
+          event.version <= project.version ||
+          !["answers", "reply"].includes(event.kind ?? "")
+        )
+          return;
+        if (unsaved) {
+          setStale(true);
+          return;
+        }
+        const latest = await api.project(id, new AbortController().signal);
+        if (!live) return;
+        setProject(latest);
+        setStale(false);
+        activityChanged();
+        notify(
+          event.kind === "answers"
+            ? "Your client answered. Review the changes."
+            : "A new reply was added.",
+        );
+      } catch {
+        /* Reconnect at the next poll. */
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = setInterval(check, 3000);
+    window.addEventListener("focus", check);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [project, id, unsaved, editing]);
   if (error)
     return (
       <div className="workspace-state">
@@ -37,7 +85,21 @@ export default function ProjectView({ id }: { id: string }) {
     return <Composer project={project} cancel={project.review ? () => setEditing(false) : undefined} />;
   return (
     <>
+      {stale && (
+        <p className="notice" role="alert">
+          New answers arrived. Keep a copy of any unsaved work before reloading.
+        </p>
+      )}
       <Review
+        key={(project.history?.at(-1)?.id || id) + epoch}
+        onDirty={setUnsaved}
+        update={(result) => {
+          setProject(result);
+          bump((n) => n + 1);
+          activityChanged();
+          if (result.history?.length !== project.history?.length)
+            notify("Project updated. Check History to see what changed.");
+        }}
         project={project}
         analysis={project.review}
         onSaved={(editor, version) =>

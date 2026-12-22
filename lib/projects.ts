@@ -5,11 +5,12 @@ export type Account = { id: string; name: string; email: string };
 export type Session = { user: Account | null; ai: boolean };
 export type Editor = { rows: Entry[]; list: Question[]; tone: Tone; format: Format };
 export type Analysis = {
+  thread?: string;
   mode: "Standard" | "AI assisted" | "Partial";
   original: Finding[];
   editor: Editor;
 };
-export type ActivityKind = "draft" | "review" | "complete" | "partial";
+export type ActivityKind = "draft" | "review" | "partial" | "complete" | "answers" | "reply";
 export type Activity = {
   id: string;
   projectId: string;
@@ -40,7 +41,25 @@ export type ProjectSummary = ProjectInfo &
     createdAt: string;
     updatedAt: string;
   };
-export type Project = ProjectSummary & { message: string; review: Analysis | null };
+export type Proposal = {
+  assumptions: string;
+  approval: string;
+  timing: string;
+  currency: string;
+  amount: string;
+  split: number[];
+  provider: string;
+  hours: string;
+  rate: string;
+  options: { label: string; low: string; high: string; enabled: boolean }[];
+};
+export type Project = ProjectSummary & {
+  message: string;
+  review: Analysis | null;
+  history?: import("./progress").Revision[];
+  shareUntil?: string;
+  proposal?: Proposal;
+};
 export type ProjectList = { items: ProjectSummary[]; total: number; page: number; pages: number };
 export type Confirmation = { title: string; detail: string; label: string; action: () => void };
 

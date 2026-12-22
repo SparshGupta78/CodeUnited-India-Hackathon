@@ -19,6 +19,9 @@ export type ProjectRecord = ProjectInfo &
     ownerId: string;
     message: string;
     review: Analysis | null;
+    share?: { digest: string; expires: Date; questions: { key: string; text: string }[] } | null;
+    history?: import("../../lib/progress").Revision[];
+    proposal?: import("../../lib/projects").Proposal;
     notification?: { id: string; date: Date; read: boolean; kind: ActivityKind };
     version: number;
     archived: boolean;
@@ -44,6 +47,7 @@ export async function connectDatabase(uri: string) {
       sessions.createIndex({ userId: 1 }),
       projects.createIndex({ ownerId: 1, archived: 1, updatedAt: -1, _id: -1 }),
       projects.createIndex({ ownerId: 1, archived: 1, "notification.date": -1 }),
+      projects.createIndex({ "share.digest": 1 }, { unique: true, sparse: true }),
     ]);
     return {
       users,

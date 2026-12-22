@@ -1,3 +1,5 @@
+import { manageShares } from "./sharing";
+import { advance, revision } from "./revisions";
 import { Router, type Response } from "express";
 import type { Database } from "../core/database";
 import { requireAccount } from "../auth/sessions";
@@ -8,6 +10,8 @@ import { projectsFor, projectNotice } from "./repository";
 import { applyEdits } from "./editor";
 import {
   editorSchema,
+  proposalSchema,
+  replySchema,
   listSchema,
   metaSchema,
   projectId,
@@ -27,6 +31,7 @@ export function projectRoutes(db: Database) {
   const reviewLimit = throttle(15, 60_000);
   const repo = (res: Response) => projectsFor(db, res.locals.user.id);
   router.use(requireAccount(db));
+  router.use(manageShares(db));
 
   router.get("/", async (req, res) => {
     const { query, archived, page } = listSchema.parse(req.query);
@@ -47,8 +52,46 @@ export function projectRoutes(db: Database) {
     const id = projectId.parse(req.params.id);
     const { version, request } = updateSchema.parse(req.body);
     const projects = repo(res);
-    await projects.read(id, version);
-    res.json(await projects.replaceRequest(id, version, await contents(request)));
+    const prior = await projects.read(id, version);
+    const data = await contents(request);
+    const entry = revision(
+      "Replaced request",
+      request.message,
+      [],
+      prior.review?.original || [],
+      data.review?.original || [],
+    );
+    entry.previous = prior.message;
+    res.json(
+      await projects.update(id, version, {
+        ...data,
+        history: [...(prior.history || []), entry],
+        share: null,
+        notification: projectNotice(
+          !data.review ? "draft" : data.review.mode === "Partial" ? "partial" : "review",
+        ),
+      }),
+    );
+  });
+  router.post("/:id/replies", throttle(20, 60000), async (req, res) => {
+    const id = projectId.parse(req.params.id);
+    const { version, text } = replySchema.parse(req.body);
+    const prior = await repo(res).read(id, version);
+    const data = advance(prior, text);
+    res.status(201).json(
+      await repo(res).update(id, version, {
+        ...data,
+        share: null,
+        notification: projectNotice("reply"),
+      }),
+    );
+  });
+  router.put("/:id/proposal", async (req, res) => {
+    const id = projectId.parse(req.params.id);
+    const { version, proposal } = proposalSchema.parse(req.body);
+    const prior = await repo(res).read(id, version);
+    if (!prior.review) throw new HttpError(409, "Review this request before writing a proposal.");
+    res.json(await repo(res).update(id, version, { proposal }));
   });
   router.put("/:id/editor", async (req, res) => {
     const id = projectId.parse(req.params.id);

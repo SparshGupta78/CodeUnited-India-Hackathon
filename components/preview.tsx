@@ -16,6 +16,9 @@ import { api, describe } from "@/lib/api";
 import { questions, activeTask, replyText } from "@/lib/draft";
 import { limit, validate, type Finding } from "@/lib/model";
 import { carryMessage } from "@/lib/preview";
+import { cleanThread } from "@/lib/intake";
+import { Insights, Risk } from "./insights";
+import { IntakeTools } from "./intake-tools";
 import { Skeleton } from "./loading";
 
 const features = [
@@ -73,7 +76,7 @@ function PreviewContent({ rows, view }: { rows: Finding[]; view: number }) {
           <small>Still to confirm</small>
           {missing.map((row) => (
             <div key={row.id}>
-              {row.name}
+              <Risk row={row} /> {row.name}
               {row.quotes[0] && <span className="text-secondary"> — “{row.quotes[0].text}”</span>}
             </div>
           ))}
@@ -90,7 +93,8 @@ export function Preview() {
   const [busy, setBusy] = useState(false);
   async function preview() {
     if (busy) return;
-    const error = validate(message);
+    const source = cleanThread(message).text;
+    const error = validate(source);
     if (error) {
       setError(error);
       return;
@@ -98,7 +102,7 @@ export function Preview() {
     setBusy(true);
     setError("");
     try {
-      setRows((await api.preview(message)).findings);
+      setRows((await api.preview(source)).findings);
       setView(0);
     } catch (e) {
       setError(describe(e));
@@ -116,7 +120,7 @@ export function Preview() {
   }
   function transfer() {
     try {
-      carryMessage(message);
+      carryMessage(cleanThread(message).text);
       location.assign("/workspace/new?from=preview");
     } catch {
       setError("Your browser couldn’t carry the message over. Copy it before opening a project.");
@@ -178,6 +182,7 @@ export function Preview() {
                   setError("");
                 }}
               />
+              <IntakeTools text={message} set={setMessage} />
               <div className="trial-hint">
                 <LockKeyhole size={14} />
                 <span>We don’t save previews. Leave out private details.</span>
@@ -191,6 +196,7 @@ export function Preview() {
             </form>
           ) : (
             <>
+              <Insights rows={rows} source={cleanThread(message).text} />
               <div className="preview-choices" role="group" aria-label="Your preview">
                 {features.map(({ title }, i) => (
                   <button key={title} aria-pressed={view === i} onClick={() => setView(i)}>
@@ -200,6 +206,7 @@ export function Preview() {
               </div>
               <div
                 className="trial-result"
+                key={view}
                 tabIndex={0}
                 aria-label={features[view].title + " preview"}
                 aria-live="polite"
