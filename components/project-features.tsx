@@ -23,7 +23,7 @@ const features = [
       "Share selected questions with a one-time link. Your client can answer from a phone without creating an account.",
     details: [
       "Keep your notes, checklist and rates out of the client’s view.",
-      "See answers in the project and get a notification when they arrive.",
+      "See answers in the project and see a brief alert when they arrive.",
     ],
   },
   {

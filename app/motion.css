@@ -1,50 +1,11 @@
-/* Keep platform scroll behavior, including keyboard and high-contrast support. */
-@media (forced-colors: none) {
-  @supports selector(::-webkit-scrollbar) {
-    ::-webkit-scrollbar {
-      width: 10px;
-      height: 10px;
-    }
-    :is(html, body)::-webkit-scrollbar {
-      width: 13px;
-      height: 13px;
-    }
-    ::-webkit-scrollbar-track,
-    ::-webkit-scrollbar-corner {
-      background: transparent;
-    }
-    :is(html, body)::-webkit-scrollbar-track {
-      background: #0d1115;
-    }
-    ::-webkit-scrollbar-thumb {
-      border-radius: 40px;
-      border: 2px solid transparent;
-      background: linear-gradient(#96c4be, #578c8b) padding-box;
-      min-height: 38px;
-    }
-    :is(html, body)::-webkit-scrollbar-thumb {
-      border-width: 3px;
-      background: linear-gradient(#ffc78e, #d97c3f) padding-box;
-    }
-    ::-webkit-scrollbar-thumb:hover,
-    :is(html, body)::-webkit-scrollbar-thumb:hover {
-      background: linear-gradient(#ffd8ad, #ea975b) padding-box;
-    }
-    ::-webkit-scrollbar-thumb:active {
-      background: var(--ink) padding-box;
-    }
-  }
-  @supports not selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-color: #79aaa8 transparent;
-      scrollbar-width: thin;
-    }
-    html,
-    body {
-      scrollbar-color: #e89b60 #0d1115;
-      scrollbar-width: auto;
-    }
-  }
+/* Keep wheel, touch and keyboard scrolling available on every scroll container. */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .route-feedback {
@@ -233,7 +194,6 @@ button[aria-busy="true"]:disabled {
   .compose-left,
   .compose-right,
   .answer-wrap > *,
-  .update-stream,
   .trial > form,
   .trial-result,
   #feature-detail article,

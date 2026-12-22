@@ -1,4 +1,13 @@
-import { ArrowDown, ArrowUpRight, Plus, ShieldCheck, PanelTop } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Plus,
+  ShieldCheck,
+  PanelTop,
+  Layers,
+  CalendarDays,
+  Wallet,
+} from "lucide-react";
 import { PortalArt } from "@/components/portal-art";
 import { Motion } from "@/components/landing";
 import { SiteHeader } from "@/components/navigation/site-header";
@@ -89,6 +98,40 @@ export default function Home() {
                 </div>
               </div>
             </div>
+            <div className="portal-reveal">
+              <div className="reveal-copy">
+                <h2>
+                  What’s still <em>unclear?</em>
+                </h2>
+                <p>
+                  Find the gaps in your client’s message and turn them into questions you can send before
+                  you quote.
+                </p>
+                <a className="pill primary" href="#preview">
+                  Check a message <ArrowDown size={18} />
+                </a>
+              </div>
+              <ul className="reveal-prompts">
+                <li>
+                  <Layers />
+                  <div>
+                    <span>Scope</span>What will you deliver?
+                  </div>
+                </li>
+                <li>
+                  <CalendarDays />
+                  <div>
+                    <span>Timeline</span>When does it need to be ready?
+                  </div>
+                </li>
+                <li>
+                  <Wallet />
+                  <div>
+                    <span>Budget</span>What can the client spend?
+                  </div>
+                </li>
+              </ul>
+            </div>
             <div className="hero-base eyebrow">
               <a href="#how" className="flex items-center gap-3">
                 <span className="down">
@@ -126,8 +169,8 @@ export default function Home() {
               Know what you’re agreeing to <em>before you quote.</em>
             </h2>
             <p className="how-detail" data-reveal>
-              A client asks for a booking form. Do they need a simple way to request a time, or a
-              calendar that confirms each appointment? That one answer can change the whole job.
+              Trace each detail back to your client’s words. If a deadline is missing or two messages
+              disagree, you’ll see what to ask and why it matters for your quote.
             </p>
             <div className="steps">
               {steps.map(([n, title, desc]) => (

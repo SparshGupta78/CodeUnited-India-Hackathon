@@ -43,7 +43,7 @@
   gap: 7px;
 }
 .score-head strong {
-  font: 700 22px/1.1 var(--font-sans);
+  font: 440 22px/1.1 var(--font-sans);
   color: #95d4be;
 }
 .score-head strong small {
@@ -254,7 +254,7 @@
 }
 .reply-frame.mail .preview:first-line {
   color: #f5c396;
-  font-weight: 600;
+  font-weight: 440;
 }
 .preview-heading {
   flex-wrap: wrap;
@@ -306,7 +306,7 @@
   margin-bottom: 16px;
 }
 .answer-wrap label {
-  font-weight: 500;
+  font-weight: 400;
   font-size: 17px;
   line-height: 1.6;
 }
@@ -393,8 +393,7 @@
 }
 .paper small {
   color: #526968;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
 }
 .workspace .paper h1 {
   font-size: clamp(29px, 3vw, 43px);
@@ -455,7 +454,7 @@
   }
 
   .answer-page .sitebar > .eyebrow {
-    font-size: 8px;
+    font-size: 10px;
   }
   .reply-frame {
     padding: 12px;

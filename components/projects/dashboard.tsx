@@ -299,6 +299,9 @@ export default function Dashboard() {
       )}
       {action && (
         <Modal
+          icon={action.kind === "delete" ? Trash2 : Pencil}
+          destructive={action.kind === "delete"}
+          busy={!!updating}
           title={action.kind === "delete" ? "Delete project?" : "Edit project details"}
           close={close}
         >

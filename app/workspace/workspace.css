@@ -5,7 +5,7 @@
 }
 .workspace h1 {
   font-size: clamp(40px, 4vw, 60px);
-  font-weight: 620;
+  font-weight: 440;
   letter-spacing: -0.045em;
 }
 .workspace h2 {
@@ -64,7 +64,7 @@
   gap: 8px;
   color: #cccac5;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   min-height: 32px;
 }
 .text-btn:hover,
@@ -89,8 +89,6 @@
 .subheading p,
 .hint,
 .privacy,
-.guide p,
-dialog p,
 .empty {
   color: var(--muted);
   line-height: 1.75;
@@ -156,7 +154,7 @@ dialog p,
 }
 .segmented button {
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -259,10 +257,9 @@ dialog p,
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 10px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   color: var(--muted);
 }
 .line-meta:empty {
@@ -332,9 +329,9 @@ dialog p,
 }
 .workspace .group-label {
   color: var(--accent);
-  font: 500 10px/1.6 var(--font-sans);
+  font: 400 12px/1.6 var(--font-sans);
   margin: 24px 0 10px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.01em;
 }
 .edit-row {
   display: flex;
@@ -402,49 +399,14 @@ dialog p,
   cursor: pointer;
   background: transparent;
 }
-.copy-bar svg:not(button *) {
+.copy-bar > label > svg {
   position: absolute;
   right: 4px;
   pointer-events: none;
 }
-dialog {
-  padding: 0;
-  margin: auto;
-  background: linear-gradient(145deg, #ffffff09, transparent), #171c21f2;
-  backdrop-filter: var(--frost);
-  box-shadow: 0 30px 100px #0008;
-  color: var(--ink);
-  border-radius: 21px;
-  width: min(460px, 92vw);
-  max-height: 88svh;
-}
-dialog::backdrop {
-  background: rgb(3 6 10/0.58);
-  backdrop-filter: blur(5px);
-}
-.modal-body {
-  padding: 27px;
-}
-.modal-body h2 {
-  font-size: 23px;
-}
-.modal-body .icon {
-  flex-shrink: 0;
-}
-.guide p + p {
-  margin-top: 15px;
-}
-.guide strong {
-  display: block;
-  color: var(--ink);
-  font-weight: 500;
-}
 .field-select {
   padding: 10px 14px;
   margin-bottom: 15px;
-}
-body:has(dialog[open]) {
-  overflow: hidden;
 }
 @media (max-width: 1050px) {
   .compose {
@@ -529,7 +491,7 @@ body:has(dialog[open]) {
     gap: 5px;
   }
   .mode-line .eyebrow {
-    font-size: 9px;
+    font-size: 11px;
   }
   .privacy {
     font-size: 11px;
@@ -561,14 +523,10 @@ body:has(dialog[open]) {
     padding: 17px;
   }
   .workspace .line-meta {
-    font-size: 9px;
     gap: 6px;
   }
   .workspace .text-btn {
     font-size: 11px;
-  }
-  .modal-body {
-    padding: 21px;
   }
   .icon {
     width: 31px;

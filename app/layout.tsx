@@ -6,6 +6,7 @@ import "./globals.css";
 import "./interface.css";
 import "./progress.css";
 import "./motion.css";
+import "./dialogs.css";
 import { RouteFeedback } from "@/components/navigation/route-feedback";
 
 export const metadata: Metadata = {

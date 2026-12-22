@@ -68,7 +68,7 @@ function Score({
         <Info size={14} className="score-info" />
       </button>
       {details && (
-        <Modal title="Quote readiness" close={() => show(false)}>
+        <Modal icon={Info} title="Quote readiness" close={() => show(false)}>
           <Insights rows={rows} source={source} previous={previous} />
           <p className="mt-5">
             The score reflects details in your client’s messages and answers. Editing the brief or

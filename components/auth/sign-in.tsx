@@ -78,7 +78,7 @@ export default function SignIn({
             required
             maxLength={254}
             autoComplete="email"
-            placeholder="you@company.com"
+            placeholder="Your email address"
           />
         </label>
         <div>

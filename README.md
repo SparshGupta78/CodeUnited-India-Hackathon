@@ -51,7 +51,7 @@ Use **Paste client reply** to compare another message with the existing review. 
 
 **Proposal** saves the fee, timeline, approval criteria, assumptions, optional estimates and payment split. Printing or saving a PDF uses the browser’s print dialog and excludes the private calculator. Use the checklist’s CSV download for other task tools. Press Ctrl K or Command K to open search and review actions.
 
-The notification bell shows the latest update for each active project, with up to 20 shown at once. Drafts, reviews, client answers, follow-ups and completed checklists create updates. Opening one marks it as read and takes you to the project. **Mark all as read** covers all active updates through the last refresh.
+Signed-in users see temporary toasts for saved drafts, reviews, client answers, follow-ups and finished checklists. The app acknowledges delivered updates automatically. Client replies and answers remain in the project’s History.
 
 ## Architecture
 

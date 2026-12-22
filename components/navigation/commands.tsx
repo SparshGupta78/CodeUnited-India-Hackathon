@@ -91,7 +91,7 @@ export function Commands() {
         <kbd>Ctrl K</kbd>
       </button>
       {open && (
-        <Modal close={() => show(false)} title="Find a project or action">
+        <Modal wide icon={Search} close={() => show(false)} title="Find a project or action">
           <div className="commands">
             <input
               autoFocus

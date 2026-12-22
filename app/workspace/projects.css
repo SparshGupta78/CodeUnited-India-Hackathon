@@ -19,7 +19,7 @@
   line-height: 1.5;
   font-size: 13px;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 400;
 }
 .form-stack small {
   font-size: 11px;
@@ -155,7 +155,7 @@
   border-radius: 10px;
   font-size: 13px;
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 400;
 }
 .project-filters button[aria-pressed="true"] {
   background: var(--selected);
@@ -314,7 +314,7 @@
   -webkit-line-clamp: 3;
 }
 .project-deck .deck-line {
-  font-size: 9px;
+  font-size: 11px;
 }
 .project-deck .deck-line button {
   padding: 9px 5px;

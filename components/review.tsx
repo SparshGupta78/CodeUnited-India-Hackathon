@@ -660,6 +660,7 @@ export default function Review({
       </div>
       {drawer && (
         <Modal
+          icon={ScanText}
           title={analysis.thread ? "Conversation" : "Client message"}
           drawer
           close={() => showDrawer(false)}
@@ -679,7 +680,11 @@ export default function Review({
         </Modal>
       )}
       {adding && (
-        <Modal title={"Add " + (adding === "brief" ? "entry" : adding)} close={() => setAdding(null)}>
+        <Modal
+          icon={Plus}
+          title={"Add " + (adding === "brief" ? "entry" : adding)}
+          close={() => setAdding(null)}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();

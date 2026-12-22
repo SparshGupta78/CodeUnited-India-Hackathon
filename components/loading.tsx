@@ -32,11 +32,10 @@ export function LoadingPage({ label = "Opening BriefReady" }: { label?: string }
   );
 }
 
-export function Skeleton({ type }: { type: "list" | "review" | "inbox" | "preview" | "search" }) {
+export function Skeleton({ type }: { type: "list" | "review" | "preview" | "search" }) {
   const description = {
     list: "Loading your projects",
     review: "Opening your review",
-    inbox: "Checking for updates",
     preview: "Preparing your preview",
     search: "Searching projects",
   };
@@ -66,7 +65,7 @@ export function Skeleton({ type }: { type: "list" | "review" | "inbox" | "previe
         <div>
           {Array.from({ length: type === "list" ? 5 : 3 }, (_, i) => (
             <div className="sk-row" key={i}>
-              {(type === "inbox" || type === "list") && <i className="sk-icon" />}
+              {type === "list" && <i className="sk-icon" />}
               <div>
                 <i />
                 <i />

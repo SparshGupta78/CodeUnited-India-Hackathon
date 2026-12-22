@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Printer, Save, Plus, X } from "lucide-react";
+import Modal from "../modal";
+import { ArrowLeft, Printer, Save, Plus, X, FileWarning } from "lucide-react";
 import type { Project, Proposal } from "@/lib/projects";
 import { activeTask, value, type Entry } from "@/lib/draft";
 import { api, describe } from "@/lib/api";
@@ -95,8 +96,11 @@ export function ProposalView({
   const first = Math.round((amount * data.split[0]) / 100);
   const throughSecond = Math.round((amount * (data.split[0] + data.split[1])) / 100);
   const payments = [first, throughSecond - first, amount - throughSecond];
+  const [discard, setDiscard] = useState(false);
   function back() {
-    if (!busy && (!dirty || confirm("Leave without saving the proposal?"))) close();
+    if (busy) return;
+    if (dirty) setDiscard(true);
+    else close();
   }
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
@@ -138,6 +142,24 @@ export function ProposalView({
   );
   return (
     <div className="proposal-page">
+      {discard && (
+        <Modal
+          icon={FileWarning}
+          destructive
+          title="Discard proposal changes?"
+          close={() => setDiscard(false)}
+        >
+          <p>Changes since your last save will be lost.</p>
+          <div className="actions justify-end mt-6">
+            <button type="button" className="text-btn" onClick={() => setDiscard(false)}>
+              Keep editing
+            </button>
+            <button type="button" className="pill small primary" onClick={close}>
+              Discard changes
+            </button>
+          </div>
+        </Modal>
+      )}
       <div className="proposal-actions">
         <Breadcrumbs project={project.title} onProject={back} section="Proposal" />
         <div className="actions">

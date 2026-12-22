@@ -71,10 +71,25 @@ test("portal reverses and project deck supports keyboard and pointer", async ({ 
   await expect(page.locator("html")).toHaveClass(/motion/);
   const offset = () => page.locator(".left-door").evaluate((el) => el.getBoundingClientRect().x);
   const before = await offset();
+  const reveal = page.locator(".portal-reveal");
+  await expect(reveal).toHaveJSProperty("inert", true);
+  await expect(page.locator("html")).toHaveCSS("scrollbar-width", "none");
+  await expect(page.locator("#preview-message")).toHaveCSS("scrollbar-width", "none");
   await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
   await expect.poll(offset).toBeLessThan(before - 100);
+  await expect(reveal).toHaveCSS("opacity", "1");
+  await expect(reveal.getByRole("listitem")).toHaveCount(3);
+  await expect(reveal.getByRole("link")).toHaveAttribute("href", "#preview");
+  await reveal.getByRole("link").click();
+  await expect(page.locator("#preview-message")).toBeInViewport();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect.poll(offset).toBe(before);
+  await expect(reveal).toHaveJSProperty("inert", true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(reveal).toHaveJSProperty("inert", false);
+  await reveal.getByRole("link").click();
+  await expect(page.locator("#preview")).toBeInViewport();
+  await expect(page.locator("#preview-message")).toHaveValue("");
   const [first, second] = await createDeck(await signUp(page.request));
   await page.goto("/workspace");
   await button(page, "Deck view").click();
@@ -283,6 +298,13 @@ test("visitors can preview a real message and carry it into an unsaved project",
   await page.getByRole("navigation", { name: "Mobile" }).getByRole("link", { name: "Try it" }).click();
   const message = samples[1].message;
   await expect(page.locator("#preview-message")).toBeInViewport();
+  if (await button(page, "Dictate").isVisible()) {
+    await button(page, "Dictate").click();
+    await expect(page.getByRole("dialog", { name: "Start dictation?" })).toContainText("speech service");
+    await button(page, "Cancel").click();
+    await expect(button(page, "Dictate")).toBeFocused();
+    await expect(page.locator("#preview-message")).toHaveValue("");
+  }
   await page.locator("#preview-message").fill(message);
   const release = await pauseRequest(page, "**/api/preview");
   await button(page, "Preview my brief").click();
@@ -331,7 +353,6 @@ test("workspace shows loading and skeleton states while fetching the session, li
   const project = await submit(page.request);
   const session = await pauseRequest(page, "**/api/session");
   const list = await pauseRequest(page, "**/api/projects?*");
-  const inbox = await pauseRequest(page, "**/api/notifications");
   await page.goto("/workspace");
   try {
     await expect(page.locator(".loading-page")).toBeVisible();
@@ -343,17 +364,7 @@ test("workspace shows loading and skeleton states while fetching the session, li
   } finally {
     list();
   }
-  const nextInbox = await pauseRequest(page, "**/api/notifications");
-  await button(page, "Notifications").click();
-  try {
-    await expect(page.locator(".skeleton-inbox")).toBeVisible();
-  } finally {
-    inbox();
-    nextInbox();
-  }
-  await expect(page.locator(".update-link")).toContainText(project.title);
-  await page.keyboard.press("Escape");
-  await expect(button(page, "Notifications")).toBeFocused();
+  await expect(button(page, "Notifications")).toHaveCount(0);
   const review = await pauseRequest(page, "**/api/projects/" + project.id);
   await page.getByRole("link", { name: /Clinic/ }).click();
   try {
@@ -374,7 +385,7 @@ test("workspace shows loading and skeleton states while fetching the session, li
   await expect(page.locator(".skeleton-search")).toHaveCount(0);
 });
 
-test("notifications belong to the account and read status survives navigation without changing edits", async ({
+test("project toasts are private, expire and stay dismissed without changing edits", async ({
   page,
   request,
 }) => {
@@ -390,30 +401,25 @@ test("notifications belong to the account and read status survives navigation wi
   expect((await inbox()).unread).toBe(1);
   const two = await submit(page.request, "Second brief");
   await page.goto("/workspace");
-  await button(page, "Notifications").click();
-  await expect(page.locator(".read-actions")).toContainText("2 unread");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /First brief/ })
-    .click();
-  await expect(page.locator("h1")).toContainText(one.title);
-  expect((await inbox()).unread).toBe(1);
+  const toasts = page.locator(".toast");
+  await expect(toasts).toHaveCount(2);
+  await expect(toasts.first()).toContainText(two.title);
+  await expect(toasts.last().getByRole("link")).toHaveAttribute("href", "/workspace/" + one.id);
+  await toasts.first().getByRole("button", { name: "Dismiss" }).click();
+  await expect(toasts).toHaveCount(1);
+  await expect(toasts).toHaveCount(0, { timeout: 7000 });
+  expect((await inbox()).unread).toBe(0);
   expect((await (await page.request.get("/api/projects/" + one.id)).json()).version).toBe(one.version);
-  await button(page, "Notifications").click();
-  await button(page, "Mark all as read").click();
-  await expect(page.locator(".read-actions")).toContainText("caught up");
-  await page.reload();
-  await button(page, "Notifications").click();
-  await expect(page.locator(".read-actions")).toContainText("caught up");
-  await button(page, "Close notifications").click();
+  await page.goto("/workspace/" + one.id);
+  await expect(page.locator("h1")).toContainText(one.title);
+  await expect(toasts).toHaveCount(0);
   await tab(page, "Checklist").click();
   const tasks = page.getByRole("checkbox", { name: /^Complete / });
   expect(await tasks.count()).toBeGreaterThan(0);
   for (const box of await tasks.all()) await box.check();
   await saved(page);
-  await expect(page.locator(".unread-dot")).toBeVisible();
-  await button(page, "Notifications").click();
-  await expect(page.locator(".update-link").first()).toContainText("All tasks are checked off");
+  await expect(toasts).toContainText("All tasks are checked off");
+  await expect.poll(async () => (await inbox()).unread).toBe(0);
   await page.request.patch("/api/projects/" + two.id, {
     data: { archived: true, version: two.version },
   });
@@ -470,9 +476,7 @@ test("a client can answer only selected questions and the open project, revision
     await expect(page.locator(".finding").filter({ hasText: "Client answer" }).first()).toContainText(
       "Confirmed",
     );
-    await button(page, "Notifications").click();
-    await expect(page.locator(".update-link")).toContainText("client sent answers");
-    await button(page, "Close notifications").click();
+    await expect(page.locator(".toast-host")).toContainText("client sent answers");
   } finally {
     await client.close();
   }
@@ -483,6 +487,7 @@ test("a client can answer only selected questions and the open project, revision
   await button(page, "Add to review").click();
   await expect(page.locator(".latest")).toContainText("2 added");
   await expect(page.locator(".latest")).toContainText("1 conflict");
+  await expect(page.locator(".toast-host")).toContainText("Reply added");
   await page.reload();
   await page.locator(".latest").click();
   await expect(page.getByRole("dialog")).toContainText("15 March 2027");
@@ -499,6 +504,10 @@ test("a client can answer only selected questions and the open project, revision
   expect((await download).suggestedFilename()).toContain(".csv");
   await button(page, "Proposal").click();
   await page.getByLabel("Your quote").fill("60000");
+  await button(page, "Back").click();
+  await expect(page.getByRole("dialog", { name: "Discard proposal changes?" })).toBeVisible();
+  await button(page, "Keep editing").click();
+  await expect(page.getByLabel("Your quote")).toHaveValue("60000");
   await page.getByLabel("Assumptions and responsibilities").fill("Client provides files");
   await expect(page.locator(".paper .outside")).toContainText("No login");
   await expect(page.locator(".paper")).not.toContainText("Razorpay");
@@ -521,6 +530,11 @@ test("a client can answer only selected questions and the open project, revision
   await button(page, "Proposal").click();
   await expect(page.getByLabel("Your quote")).toHaveValue("60000");
   await expect(page.locator(".paper")).toContainText("Client provides files");
+  await page.getByLabel("Your quote").fill("75000");
+  await button(page, "Back").click();
+  await button(page, "Discard changes").click();
+  await button(page, "Proposal").click();
+  await expect(page.getByLabel("Your quote")).toHaveValue("60000");
 });
 
 test("replacement, revocation, expiry, archive and concurrent submissions enforce link access", async ({
@@ -677,11 +691,16 @@ test("phone navigation keeps sign-in, search and account tools accessible", asyn
   await signUp(page.request);
   await page.goto("/workspace");
   await expect(page.locator(".avatar")).toHaveText("TF");
-  for (const label of ["Find a project or action", "Notifications", "Help", "Account"]) {
+  await expect(button(page, "Notifications")).toHaveCount(0);
+  for (const label of ["Find a project or action", "Help", "Account"]) {
     const trigger = button(page, label);
     await expect(trigger).toBeInViewport();
     await trigger.click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    if (label === "Account") {
+      await expect(page.locator(".account-identity")).toContainText("Test freelancer");
+      await expect(page.locator(".account-identity")).toContainText(created.at(-1)!);
+    }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();

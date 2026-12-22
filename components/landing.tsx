@@ -66,7 +66,8 @@ export function Motion() {
     const portal = document.querySelector<HTMLElement>(".portal")!;
     const root = document.documentElement;
     const orbit = document.querySelector<HTMLElement>(".orbit")!;
-    const intro = portal.querySelector<HTMLElement>(".intro")!;
+    const intro = portal.querySelector<HTMLElement>(".hero-content")!;
+    const reveal = portal.querySelector<HTMLElement>(".portal-reveal")!;
     let observer: IntersectionObserver | undefined;
     let raf = 0;
     const render = () => {
@@ -74,10 +75,11 @@ export function Motion() {
       const track = portal.getBoundingClientRect();
       const p = Math.min(
         1,
-        Math.max(0, -track.top / (track.height - portal.firstElementChild!.clientHeight)),
+        Math.max(0, (-track.top * 1.6) / (track.height - portal.firstElementChild!.clientHeight)),
       );
       portal.style.setProperty("--p", String(p));
       intro.inert = p > 0.33;
+      reveal.inert = p < 0.72;
       const drift = Math.max(0, Math.min(1, 1 - track.bottom / innerHeight / 2));
       orbit.style.transform = "translateY(" + drift * -70 + "px) rotate(" + drift * 55 + "deg)";
     };
@@ -93,6 +95,7 @@ export function Motion() {
       root.classList.remove("motion");
       portal.style.removeProperty("--p");
       intro.inert = false;
+      reveal.inert = false;
       orbit.style.removeProperty("transform");
     };
     function configure() {

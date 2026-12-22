@@ -51,7 +51,7 @@ export function CopyBar({
         <span aria-live="polite">{copied ? "Copied" : "Copy " + name}</span>
       </button>
       {manual && (
-        <Modal title="Copy manually" close={() => setManual("")}>
+        <Modal icon={Copy} title="Copy manually" close={() => setManual("")}>
           <p>Clipboard access is unavailable. Select the text and copy it with your device controls.</p>
           <textarea
             aria-label="Text to copy"

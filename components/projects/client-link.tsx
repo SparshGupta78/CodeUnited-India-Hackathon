@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { notify } from "../navigation/toasts";
 import { Pending } from "../loading";
 import { Link2, ArrowUpRight } from "lucide-react";
 import { api, describe } from "@/lib/api";
@@ -30,7 +31,7 @@ export function ClientLink({
       if (revoke) {
         await api.closeShare(project.id);
         change({ url: "" });
-        show("Link closed.");
+        notify("Client link closed.");
         return;
       }
       const result = await api.share(project.id, project.version);
@@ -38,7 +39,7 @@ export function ClientLink({
       change({ url: link, until: result.expires });
       try {
         await navigator.clipboard.writeText(link);
-        show("Link copied.");
+        notify("Client link copied.");
       } catch {
         show("Select the link below to copy it.");
       }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { api, describe } from "@/lib/api";
 import type { Project, Confirmation } from "@/lib/projects";
 import { Skeleton } from "../loading";
 import { activityChanged } from "../navigation/notifications";
-import { notify } from "../navigation/toasts";
 import Review from "../review";
 import Modal from "../modal";
 import Composer from "./composer";
@@ -52,11 +52,6 @@ export default function ProjectView({ id }: { id: string }) {
         setProject(latest);
         setStale(false);
         activityChanged();
-        notify(
-          event.kind === "answers"
-            ? "Your client answered. Review the changes."
-            : "A new reply was added.",
-        );
       } catch {
         /* Reconnect at the next poll. */
       } finally {
@@ -97,8 +92,6 @@ export default function ProjectView({ id }: { id: string }) {
           setProject(result);
           bump((n) => n + 1);
           activityChanged();
-          if (result.history?.length !== project.history?.length)
-            notify("Project updated. Check History to see what changed.");
         }}
         project={project}
         analysis={project.review}
@@ -114,7 +107,7 @@ export default function ProjectView({ id }: { id: string }) {
         confirm={setConfirm}
       />
       {confirm && (
-        <Modal title={confirm.title} close={() => setConfirm(null)}>
+        <Modal icon={RotateCcw} destructive title={confirm.title} close={() => setConfirm(null)}>
           <p>{confirm.detail}</p>
           <div className="actions mt-7 justify-end">
             <button className="pill small" onClick={() => setConfirm(null)}>

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import Modal from "./modal";
 import { Mic } from "lucide-react";
 import { cleanThread } from "@/lib/intake";
 type Recognition = {
@@ -26,14 +27,11 @@ export function IntakeTools({ text, set }: { text: string; set: (s: string) => v
     enable(!!speech());
     return () => current.current?.abort();
   }, []);
+  const [confirmVoice, ask] = useState(false);
   function dictate() {
+    ask(false);
     const Voice = speech();
     if (!Voice) return;
-    if (listening) {
-      current.current?.abort();
-      return;
-    }
-    if (!confirm("Your browser may send audio to its speech service. Start dictation?")) return;
     const recognition = new Voice();
     current.current = recognition;
     recognition.lang = "en-IN";
@@ -52,56 +50,73 @@ export function IntakeTools({ text, set }: { text: string; set: (s: string) => v
     }
   }
   return (
-    <div className="intake-tools">
-      {enabled && (
-        <button type="button" onClick={dictate}>
-          <Mic size={14} />
-          {listening ? "Stop listening" : "Dictate"}
-        </button>
+    <>
+      {confirmVoice && (
+        <Modal icon={Mic} title="Start dictation?" close={() => ask(false)}>
+          <p>Your browser may send audio to its speech service to turn your voice into text.</p>
+          <div className="actions justify-end mt-6">
+            <button type="button" className="pill small" onClick={() => ask(false)}>
+              Cancel
+            </button>
+            <button type="button" className="pill small primary" onClick={dictate}>
+              Start dictation
+            </button>
+          </div>
+        </Modal>
       )}
-      {info.names.length > 0 && (
-        <label>
-          Your name in chat{" "}
-          <select
-            defaultValue=""
-            onChange={(e) => {
+      <div className="intake-tools">
+        {enabled && (
+          <button type="button" onClick={() => (listening ? current.current?.abort() : ask(true))}>
+            <Mic size={14} />
+            {listening ? "Stop listening" : "Dictate"}
+          </button>
+        )}
+        {info.names.length > 0 && (
+          <label>
+            Your name in chat{" "}
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                undo(text);
+                set(cleanThread(text, e.target.value).text);
+              }}
+            >
+              <option value="">Choose sender to omit</option>
+              {info.names.map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {info.text !== text && !!text.trim() && (
+          <button
+            type="button"
+            onClick={() => {
               undo(text);
-              set(cleanThread(text, e.target.value).text);
+              set(info.text);
             }}
           >
-            <option value="">Choose sender to omit</option>
-            {info.names.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {info.text !== text && !!text.trim() && (
-        <button
-          type="button"
-          onClick={() => {
-            undo(text);
-            set(info.text);
-          }}
-        >
-          Review cleaned text
-        </button>
-      )}
-      {old && (
-        <button
-          type="button"
-          onClick={() => {
-            set(old);
-            undo("");
-          }}
-        >
-          Undo cleanup
-        </button>
-      )}
-      {info.removed > 0 && (
-        <span>Chat labels, quoted replies and messages marked as yours are left out of the review.</span>
-      )}
-      {error && <span role="alert">{error}</span>}
-    </div>
+            Review cleaned text
+          </button>
+        )}
+        {old && (
+          <button
+            type="button"
+            onClick={() => {
+              set(old);
+              undo("");
+            }}
+          >
+            Undo cleanup
+          </button>
+        )}
+        {info.removed > 0 && (
+          <span>
+            Chat labels, quoted replies and messages marked as yours are left out of the review.
+          </span>
+        )}
+        {error && <span role="alert">{error}</span>}
+      </div>
+    </>
   );
 }

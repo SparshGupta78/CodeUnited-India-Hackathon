@@ -40,12 +40,7 @@ export function PasteReply({
         Paste client reply
       </button>
       {visible && (
-        <Modal
-          title="Paste client reply"
-          close={() => {
-            if (!busy) open(false);
-          }}
-        >
+        <Modal icon={MessagesSquare} busy={busy} title="Paste client reply" close={() => open(false)}>
           <p>
             Add the next message to your review. New work stays separate until confirmed. This closes any
             open client link.
@@ -111,7 +106,7 @@ export function ProjectActions({ project, disabled, proposal }: ToolProps & { pr
         </button>
       )}
       {visible && (
-        <Modal title="Revision history" close={() => open(false)}>
+        <Modal wide icon={History} title="Revision history" close={() => open(false)}>
           {entries.length === 0 && (
             <p>When a client answers or you add a reply, you’ll see what changed here.</p>
           )}

@@ -7,6 +7,7 @@ import {
   FileText,
   LoaderCircle,
   LockKeyhole,
+  Replace,
   Save,
   Sparkles,
 } from "lucide-react";
@@ -285,7 +286,12 @@ export default function Composer({ project, cancel }: { project?: Project; cance
           </div>
         </section>
         {replace && (
-          <Modal title="Replace the saved review?" close={() => setReplace(false)}>
+          <Modal
+            icon={Replace}
+            destructive
+            title="Replace the saved review?"
+            close={() => setReplace(false)}
+          >
             <p>Reviewing the new message will replace the current brief, tasks, questions and edits.</p>
             <div className="actions mt-6 justify-end">
               <button type="button" className="text-btn" onClick={() => setReplace(false)}>

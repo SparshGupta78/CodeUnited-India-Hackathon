@@ -1,24 +1,37 @@
 "use client";
 
 import { useRef, useLayoutEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 
-export default function Modal({
-  title,
-  children,
-  close,
-  drawer = false,
-}: {
+type ModalProps = {
   title: string;
+  icon: LucideIcon;
   children: ReactNode;
   close: () => void;
   drawer?: boolean;
-}) {
+  wide?: boolean;
+  destructive?: boolean;
+  busy?: boolean;
+};
+
+export default function Modal({
+  title,
+  icon: Icon,
+  children,
+  close,
+  drawer,
+  wide,
+  destructive,
+  busy,
+}: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = dialog.current!;
     const previous = document.activeElement;
     el.showModal();
+    el.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])")?.focus({
+      preventScroll: true,
+    });
     return () => {
       el.close();
       if (previous instanceof HTMLElement && previous.isConnected)
@@ -28,24 +41,29 @@ export default function Modal({
   return (
     <dialog
       ref={dialog}
-      className={drawer ? "drawer" : ""}
+      className={drawer ? "drawer" : undefined}
+      data-wide={wide}
+      data-destructive={destructive}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (!busy) close();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (!busy && e.target === e.currentTarget) close();
       }}
     >
-      <div className="modal-body">
-        <div className="flex justify-between items-center gap-4 mb-5">
+      <div className="modal-surface">
+        <header className="modal-heading">
+          <span>
+            <Icon size={19} aria-hidden />
+          </span>
           <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
-            <X size={19} />
+          <button type="button" disabled={busy} aria-label="Close" onClick={close}>
+            <X size={18} />
           </button>
-        </div>
-        {children}
+        </header>
+        <div className="modal-body">{children}</div>
       </div>
     </dialog>
   );

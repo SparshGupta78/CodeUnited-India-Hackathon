@@ -1,7 +1,18 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { CircleHelp, LayoutGrid, LogOut, ArrowLeft, Plus, ChevronDown } from "lucide-react";
+import {
+  CircleHelp,
+  LayoutGrid,
+  LogOut,
+  ArrowLeft,
+  Plus,
+  ChevronDown,
+  UserRound,
+  Mail,
+  ChevronRight,
+  ArrowUpRight,
+} from "lucide-react";
 import { eventName, repository, team } from "@/lib/site";
 import { api, describe } from "@/lib/api";
 import type { Account, Session } from "@/lib/projects";
@@ -10,7 +21,6 @@ import SignIn from "./auth/sign-in";
 import Modal from "./modal";
 import { usePathname } from "next/navigation";
 import { LoadingPage, Pending } from "./loading";
-import { Notifications } from "./navigation/notifications";
 import { Commands } from "./navigation/commands";
 import { Toasts } from "./navigation/toasts";
 
@@ -80,7 +90,6 @@ export default function Workspace({ children }: { children: ReactNode }) {
             </nav>
             <div className="workspace-links">
               <Commands />
-              <Notifications />
               <button
                 className="help-btn"
                 aria-label="Help"
@@ -129,62 +138,110 @@ export default function Workspace({ children }: { children: ReactNode }) {
           {children}
         </WorkspaceContext.Provider>
       )}
-      <Toasts />
+      {session?.user && <Toasts key={session.user.id} />}
       {dialog === "account" && session?.user && (
-        <Modal title="Your account" close={() => setDialog(null)}>
-          <h3>{session.user.name}</h3>
-          <p className="mt-1">{session.user.email}</p>
-          <p className="my-5">
-            Projects are saved to this account. Finish saving any outstanding edits before you sign out.
-          </p>
+        <Modal title="Your account" icon={UserRound} busy={leaving} close={() => setDialog(null)}>
+          <section className="account-identity">
+            <span className="avatar" aria-hidden>
+              {initials(session.user.name)}
+            </span>
+            <div>
+              <h3>{session.user.name}</h3>
+              <p>
+                <Mail size={14} aria-hidden />
+                {session.user.email}
+              </p>
+            </div>
+          </section>
+          <div className="account-actions">
+            <a href="/workspace">
+              <LayoutGrid size={17} />
+              My projects
+              <ChevronRight size={16} />
+            </a>
+            <button type="button" disabled={leaving} onClick={() => setDialog("help")}>
+              <CircleHelp size={17} />
+              Review guide
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <p className="account-hint">Make sure your changes are saved before signing out.</p>
           {error && <p role="alert">{error}</p>}
-          <button className="pill small" disabled={leaving} aria-busy={leaving} onClick={logout}>
+          <button className="account-logout" disabled={leaving} aria-busy={leaving} onClick={logout}>
             {leaving ? (
               <Pending label="Signing out" />
             ) : (
               <>
-                <LogOut size={15} /> Sign out
+                <LogOut size={16} /> Sign out
               </>
             )}
           </button>
         </Modal>
       )}
       {dialog === "help" && (
-        <Modal title="Review guide" close={() => setDialog(null)}>
+        <Modal title="Review guide" icon={CircleHelp} wide close={() => setDialog(null)}>
           <div className="guide">
             <p>
-              <strong>Projects</strong> Save a draft or review a client request. Search, rename, archive
-              or delete projects in your workspace.
+              Press <kbd>Ctrl K</kbd> or <kbd>⌘ K</kbd> to find a project or switch sections.
             </p>
-            <p>
-              <strong>Breakdown</strong> Select a quote to locate it in the original. Check the details
-              before quoting.
-            </p>
-            <p>
-              <strong>Brief and checklist</strong> Changing a line in your brief also updates its task.
-              Your edits save automatically. You can always return to the client’s original words.
-            </p>
-            <p>
-              <strong>Reply</strong> Choose questions, then copy a message or create a link. Only the
-              selected questions are shared. New answers appear in History and Notifications.
-            </p>
-            <p>
-              <strong>Changes</strong> Paste a follow-up to compare requests. Check added work and
-              conflicting details before you quote.
-            </p>
-            <p>
-              <strong>Proposal</strong> Enter your fee, split payments across stages and print a
-              statement of work. Your hourly rate and estimates stay private.
-            </p>
-            <p>Press Ctrl K or ⌘ K to find projects or switch review sections.</p>
-            <p>
-              <strong>About BriefReady</strong>
-              {new Intl.ListFormat("en").format(team.members)} built BriefReady as {team.name} for the{" "}
-              {eventName}.{" "}
-              <a href={repository} className="amber" target="_blank" rel="noopener noreferrer">
-                View on GitHub
-              </a>
-            </p>
+            <details>
+              <summary>
+                Save and organize projects <ChevronDown size={16} />
+              </summary>
+              <p>
+                Start a project with your client’s message. Save a draft to finish later or review it
+                now. You can search, rename, archive or delete projects in My projects.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Check what the client requested <ChevronDown size={16} />
+              </summary>
+              <p>
+                In Breakdown, select a quote to see it in the original message. Check each missing or
+                conflicting detail before you quote.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Edit the brief and checklist <ChevronDown size={16} />
+              </summary>
+              <p>
+                Changing a line in your brief updates its task. Edits save automatically. You can return
+                to the client’s original words at any time.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Ask questions and track replies <ChevronDown size={16} />
+              </summary>
+              <p>
+                In Reply, choose questions and copy a message or create a link. Clients see only the
+                selected questions. You can also paste their reply. Open History to see new answers,
+                added work and conflicting details.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Prepare a proposal <ChevronDown size={16} />
+              </summary>
+              <p>
+                Enter your fee, split payments across stages and print a statement of work. Your hourly
+                rate and estimates stay private.
+              </p>
+            </details>
+            <details>
+              <summary>
+                About BriefReady <ChevronDown size={16} />
+              </summary>
+              <p>
+                {new Intl.ListFormat("en").format(team.members)} built BriefReady as {team.name} for the{" "}
+                {eventName}.{" "}
+                <a href={repository} className="amber" target="_blank" rel="noopener noreferrer">
+                  View on GitHub <ArrowUpRight size={14} />
+                </a>
+              </p>
+            </details>
           </div>
         </Modal>
       )}
