@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Modal from "./modal";
+import { ImportBrief } from "./import-brief";
 import { Mic } from "lucide-react";
 import { cleanThread } from "@/lib/intake";
 type Recognition = {
@@ -16,7 +17,15 @@ function speech() {
   const root = window as Window & { SpeechRecognition?: Voice; webkitSpeechRecognition?: Voice };
   return root.SpeechRecognition || root.webkitSpeechRecognition;
 }
-export function IntakeTools({ text, set }: { text: string; set: (s: string) => void }) {
+export function IntakeTools({
+  text,
+  set,
+  target,
+}: {
+  text: string;
+  set: (s: string) => void;
+  target: string;
+}) {
   const info = cleanThread(text);
   const [enabled, enable] = useState(false);
   const [listening, listen] = useState(false);
@@ -65,6 +74,7 @@ export function IntakeTools({ text, set }: { text: string; set: (s: string) => v
         </Modal>
       )}
       <div className="intake-tools">
+        <ImportBrief text={text} target={target} append={set} />
         {enabled && (
           <button type="button" onClick={() => (listening ? current.current?.abort() : ask(true))}>
             <Mic size={14} />

@@ -6,13 +6,14 @@ import { activityChanged } from "../navigation/notifications";
 import type { Editor } from "@/lib/projects";
 
 type SaveState = "Saved" | "Saving" | "Unsaved" | "Conflict";
-type Saved = (editor: Editor, version: number) => void;
+export type Saved = (editor: Editor, response: Awaited<ReturnType<typeof api.saveEditor>>) => void;
 
 export function useEditor(id: string, initialVersion: number, initial: Editor, onSaved: Saved) {
   const [rows, setRows] = useState(initial.rows);
   const [list, setList] = useState(initial.list);
   const [tone, setTone] = useState(initial.tone);
   const [format, setFormat] = useState(initial.format);
+  const [language, setLanguage] = useState(initial.language ?? "Auto");
   const [state, setState] = useState<SaveState>("Saved");
   const [error, setError] = useState("");
   const revision = useRef(initialVersion);
@@ -39,7 +40,7 @@ export function useEditor(id: string, initialVersion: number, initial: Editor, o
         if (response.activityChanged) activityChanged();
         revision.current = response.version;
         persisted.current = next;
-        onDone.current(next, response.version);
+        onDone.current(next, response);
       }
       setState("Saved");
     } catch (err) {
@@ -53,13 +54,20 @@ export function useEditor(id: string, initialVersion: number, initial: Editor, o
 
   useEffect(() => {
     const prev = latest.current;
-    if (prev.rows === rows && prev.list === list && prev.format === format && prev.tone === tone) return;
-    latest.current = { rows, list, tone, format };
+    if (
+      prev.rows === rows &&
+      prev.list === list &&
+      prev.format === format &&
+      prev.tone === tone &&
+      (prev.language ?? "Auto") === language
+    )
+      return;
+    latest.current = { rows, list, tone, format, language };
     if (conflicted.current) return;
     setState("Saving");
     const timer = setTimeout(flush, 350);
     return () => clearTimeout(timer);
-  }, [rows, list, tone, format, flush]);
+  }, [rows, list, tone, format, language, flush]);
 
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
@@ -77,10 +85,10 @@ export function useEditor(id: string, initialVersion: number, initial: Editor, o
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [flush]);
-  // An AI check saves a new version without replacing the editor's local state.
-  const acceptCheck = (version: number) => {
-    revision.current = version;
-  };
+  // Approvals, proposals and AI reports can advance the version without replacing this editor.
+  useEffect(() => {
+    revision.current = Math.max(revision.current, initialVersion);
+  }, [initialVersion]);
   return {
     rows,
     setRows,
@@ -90,9 +98,10 @@ export function useEditor(id: string, initialVersion: number, initial: Editor, o
     setTone,
     format,
     setFormat,
+    language,
+    setLanguage,
     state,
     error,
     flush,
-    acceptCheck,
   };
 }

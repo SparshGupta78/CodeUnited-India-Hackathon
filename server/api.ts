@@ -1,4 +1,6 @@
 import { publicShares } from "./projects/sharing";
+import { connections } from "./integrations/routes";
+import { publicApprovals } from "./projects/approvals";
 import express from "express";
 import { authRoutes } from "./auth/routes";
 import { identify } from "./auth/sessions";
@@ -35,8 +37,10 @@ export function api(db: Database) {
     res.json({ findings: scan(message) });
   });
   router.use("/share", publicShares(db));
+  router.use("/proposal", publicApprovals(db));
   router.use("/auth", authRoutes(db));
   router.use("/notifications", notifications(db));
+  router.use("/connections", connections(db));
   router.use("/projects", projectRoutes(db));
   router.use((_req, res) => {
     res.status(404).json({ error: "We couldn’t find what you requested." });

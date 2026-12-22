@@ -64,7 +64,6 @@
   font-size: 12px;
   color: var(--muted);
 }
-.ai-confirm a,
 .ai-results small,
 .ai-suggestion span {
   color: #90dacf;

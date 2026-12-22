@@ -9,7 +9,7 @@ const features = [
     icon: FileSearch,
     title: "Find what could change your price.",
     description:
-      "Paste a conversation in English or Hinglish. Choose your name to leave your own messages out of the review.",
+      "Paste a chat in English, Hinglish or another supported language. Choose your name to leave out your own messages.",
     details: [
       "Check a deadline, budget or deliverable against the client’s exact words.",
       "See why a vague request or a conflicting instruction needs an answer.",

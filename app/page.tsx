@@ -42,7 +42,7 @@ const faq = [
   ],
   [
     "What kinds of requests work well?",
-    "Use English or common Hinglish phrases about websites, apps and design projects. For a pasted conversation, choose your name to leave out your own replies. Always check the draft for missed details.",
+    "Try website, app or design requests in English or Hinglish. BriefReady also recognizes common phrases in Hindi, Tamil, Telugu, Marathi and Bengali. You can choose the reply language and edit each question before sharing.",
   ],
   [
     "What happens to my client’s message?",

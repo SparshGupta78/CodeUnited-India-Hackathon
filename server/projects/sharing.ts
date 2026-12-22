@@ -6,6 +6,19 @@ import { HttpError, throttle } from "../core/http";
 import { advance } from "./revisions";
 import { projectNotice, projectsFor } from "./repository";
 import { projectId, version } from "./schemas";
+import type { Question } from "../../lib/draft";
+import {
+  languageCodes,
+  resolveLanguage,
+  questionText,
+  type ReplyLanguage,
+} from "../../lib/reply-language";
+export function selectedQuestions(list: Question[], language: ReplyLanguage = "English") {
+  return list
+    .filter((q) => q.selected)
+    .map((q) => ({ key: q.key, text: questionText(q, language).trim() }))
+    .filter((q) => q.text);
+}
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 const unavailable = () =>
   new HttpError(410, "This link was used, closed or expired. Ask for a new link.");
@@ -17,17 +30,17 @@ export function manageShares(db: Database) {
     const id = projectId.parse(req.params.id);
     const data = creation.parse(req.body);
     const project = await projectsFor(db, ownerId).read(id, data.version);
-    const questions = (project.review?.editor.list || [])
-      .filter((q) => q.selected)
-      .map((q) => ({ key: q.key, text: (q.edited ?? q.prompt).trim() }))
-      .filter((q) => q.text);
+    const language = resolveLanguage(project.review?.editor.language, project.message, project.history);
+    const questions = selectedQuestions(project.review?.editor.list ?? [], language);
     if (!questions.length || questions.length > 30 || questions.some((q) => q.text.length > 1500))
       throw new HttpError(400, "Select 1 to 30 questions, up to 1,500 characters each.");
     const token = randomBytes(32).toString("base64url");
     const expires = new Date(Date.now() + 7 * 86400000);
     const result = await db.projects.updateOne(
       { _id: id, ownerId, version: data.version, archived: false },
-      { $set: { share: { digest: digest(token), expires, questions } } },
+      {
+        $set: { share: { digest: digest(token), createdAt: new Date(), expires, questions, language } },
+      },
     );
     if (!result.matchedCount)
       throw new HttpError(409, "Open the latest active project to share questions.");
@@ -64,9 +77,10 @@ export function publicShares(db: Database) {
   }
   router.get("/:token", throttle(60, 60000), async (req, res) => {
     const project = await db.projects.findOne(access(req.params.token), {
-      projection: { "share.questions.text": 1 },
+      projection: { "share.questions.text": 1, "share.language": 1 },
     });
     if (!project?.share) throw unavailable();
+    res.set("Content-Language", languageCodes[project.share.language ?? "English"]);
     res.json({ questions: project.share.questions.map((q) => q.text) });
   });
   router.post("/:token", throttle(20, 60000), async (req, res) => {
@@ -84,7 +98,13 @@ export function publicShares(db: Database) {
     const saved = await db.projects.updateOne(
       { ...access(req.params.token), _id: project._id, version: project.version },
       {
-        $set: { ...updated, share: null, notification: projectNotice("answers"), updatedAt: new Date() },
+        $set: {
+          ...updated,
+          share: null,
+          approvalLink: null,
+          notification: projectNotice("answers"),
+          updatedAt: new Date(),
+        },
         $inc: { version: 1 },
       },
     );

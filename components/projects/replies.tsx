@@ -46,6 +46,7 @@ export function PasteReply({
             open client link.
           </p>
           <textarea
+            id="followup"
             aria-label="Client reply"
             readOnly={busy}
             rows={7}
@@ -55,7 +56,7 @@ export function PasteReply({
             onChange={(e) => write(e.target.value)}
             placeholder="Paste the latest message…"
           />
-          <IntakeTools text={text} set={write} />
+          <IntakeTools target="followup" text={text} set={write} />
           {error && <p role="alert">{error}</p>}
           <button
             className="pill primary small mt-5"

@@ -85,7 +85,10 @@ export function ClientLink({
         )}
       </div>
       {active && (
-        <p>Open until {new Date(until).toLocaleDateString()}. Replacing it closes the previous link.</p>
+        <p>
+          Open until {new Date(until).toLocaleDateString()}. Changing the shared questions or replacing
+          the link closes it.
+        </p>
       )}
       {status && <p role="status">{status}</p>}
       {url && active && (

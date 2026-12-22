@@ -26,6 +26,7 @@ export type Finding = {
   excluded?: boolean;
   risk?: string;
   proposal?: string;
+  decision?: "accepted" | "excluded" | "option";
   answered?: boolean;
   issue?: Issue;
 };

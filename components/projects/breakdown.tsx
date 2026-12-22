@@ -26,6 +26,7 @@ type Props = {
   partial: boolean;
   filter: string;
   setFilter: (next: string) => void;
+  actions?: (row: Finding) => React.ReactNode;
   locate: Locate;
   reply: () => void;
   brief: () => void;
@@ -115,7 +116,7 @@ function NextStep({ rows, source, previous, partial, reply, brief }: Props) {
   );
 }
 
-function Detail({ row, locate }: { row: Finding; locate: Locate }) {
+function Detail({ row, locate, actions }: Pick<Props, "locate" | "actions"> & { row: Finding }) {
   const group = groupOf(row);
   return (
     <article key={row.id} className="finding" id={row.id} tabIndex={-1} data-group={group}>
@@ -130,6 +131,21 @@ function Detail({ row, locate }: { row: Finding; locate: Locate }) {
       </header>
       <p>{row.issue?.prompt ?? row.value}</p>
       <Citations row={row} locate={locate} />
+      {row.risk === "Added work" && row.issue && row.proposal && actions?.(row)}
+      {row.decision && (
+        <details className="decision-change">
+          <summary className="decision-note">
+            {row.decision === "accepted"
+              ? "Included in scope"
+              : row.decision === "option"
+                ? "Paid option · Set hours in Proposal"
+                : "Out of scope"}
+            {" · Change"}
+          </summary>
+          {row.decision === "option" && <p>Changing this decision removes the linked estimate.</p>}
+          {actions?.(row)}
+        </details>
+      )}
       {row.issue && (
         <details className="reason-note" data-risk={!!row.risk}>
           <summary>
@@ -242,7 +258,7 @@ export default function Breakdown(props: Props) {
           </header>
           <div className="detail-list">
             {items.map((row) => (
-              <Detail key={row.id} row={row} locate={locate} />
+              <Detail key={row.id} row={row} locate={locate} actions={props.actions} />
             ))}
           </div>
         </section>

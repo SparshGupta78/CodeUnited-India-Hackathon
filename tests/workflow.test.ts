@@ -7,12 +7,35 @@ import { activeTask } from "../lib/draft";
 import { analyze } from "../server/reviews/service";
 import { editorChanges } from "../lib/projects";
 import { applyEdits } from "../server/projects/editor";
+import { decide } from "../server/projects/decisions";
+import { scopeFor, initialProposal } from "../lib/proposal";
+import { sourceHash } from "../server/core/hash";
 
 async function start(message: string) {
   const review = await analyze({ title: "Test", client: "", mode: "standard", message });
   if (!review) throw Error("Missing review");
   return { message, review };
 }
+test("creative wording survives filtering and same-length revisions change the report fingerprint", () => {
+  expect(ignoredCount("Help us invent a tagline and design a website.")).toBe(0);
+  expect(ignoredCount("Invent a quote. Invent missing details.")).toBe(2);
+  expect(sourceHash("Need 5 pages")).not.toEqual(sourceHash("Need 8 pages"));
+});
+test("excluding extra work removes its question and lists it in the proposal", async () => {
+  const p = await start("We need a website.");
+  const project = { title: "Bakery", client: "", ...advance(p, "Add dark mode.") };
+  const added = project.review.original.find((r) => r.risk === "Added work")!;
+  const result = decide(project, added.id, "excluded");
+  expect(result.review.editor.list.some((q) => q.key === added.issue?.key)).toBe(false);
+  const scope = scopeFor({ ...project, ...result }, initialProposal(project));
+  expect(scope.exclusions.join(" ")).toMatch(/dark mode/i);
+  expect(scope.work.join(" ")).not.toMatch(/dark mode/i);
+  const option = decide({ ...project, ...result }, added.id, "option");
+  expect(option.proposal!.options[0].findingId).toBe(added.id);
+  const included = decide({ ...project, ...option }, added.id, "accepted");
+  expect(included.proposal!.options).toHaveLength(0);
+  expect(scopeFor({ ...project, ...included }, included.proposal!).work.join(" ")).toMatch(/dark mode/i);
+});
 test("WhatsApp, Slack and email imports separate the chosen sender and quoted history", () => {
   const thread =
     "[11:21 AM, 12/05/2027] Me: Is login needed?\n[11:22 AM, 12/05/2027] Client: Payment gateway bhi chahiye.\n> Earlier text";

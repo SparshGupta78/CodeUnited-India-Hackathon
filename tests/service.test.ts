@@ -104,7 +104,7 @@ test("an in-project check uses the conversation alone and preserves saved edits 
   );
   expect(review).toEqual(prior);
   expect(result.aiCheck?.items).toEqual([finding]);
-  expect(result.aiCheck?.sourceLength).toBe((message + review.thread).length);
+  expect(result.aiCheck?.sourceHash).toMatch(/^[0-9a-f]{64}$/);
   expect(result.original).toEqual(prior.original);
   expect(result.editor).toEqual(prior.editor);
   await expect(checkProject(message, result)).rejects.toThrow(/unchanged/);

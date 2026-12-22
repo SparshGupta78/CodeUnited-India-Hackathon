@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { Activity } from "@/lib/projects";
 
 function message(item: Activity) {
+  if (item.kind === "approved") return "Your client approved the scope. View the receipt in Proposal.";
   if (item.kind === "answers") return "Your client sent answers. See what changed in History.";
   if (item.kind === "reply") return "Reply added. See what changed in History.";
   if (item.kind === "draft") return "Draft saved.";
@@ -46,6 +47,13 @@ export function useProjectUpdates(show: (notice: Notice) => void) {
         const { items, unread, asOf } = await api.notifications(controller.signal);
         if (!available() || !unread) return;
         const pending = items.filter((item) => !item.read);
+        if (
+          pending.some(
+            (item) => !delivered.has(item.id) && ["answers", "reply", "approved"].includes(item.kind),
+          )
+        ) {
+          window.dispatchEvent(new Event("client-activity"));
+        }
         // Collapse a backlog into one alert. Acknowledge only this snapshot.
         if (unread > 2 || pending.length !== unread) {
           if (!delivered.has(pending[0]?.id)) {

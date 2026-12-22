@@ -23,13 +23,70 @@ import { Pending, Skeleton } from "../loading";
 import { Breadcrumbs } from "../navigation/breadcrumbs";
 import { activityChanged } from "../navigation/notifications";
 import { notify } from "../navigation/toasts";
-import { projectStatus } from "@/lib/projects";
+import { projectStatus, filters, type ProjectFilter } from "@/lib/projects";
 import Modal from "../modal";
 
 type Action = { kind: "rename" | "delete"; project: ProjectSummary };
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
+function Overview({ metrics: m }: { metrics: NonNullable<ProjectList["metrics"]> }) {
+  const totals = Object.entries(m.amounts).map(([currency, n]) =>
+    new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+      minimumFractionDigits: 0,
+    }).format(n),
+  );
+  return (
+    <dl className="pipeline" aria-label="Matching projects">
+      <div>
+        <dt>Proposal value</dt>
+        <dd>{totals.join(" · ") || "—"}</dd>
+      </div>
+      <div>
+        <dt>Ready to scope</dt>
+        <dd>{m.ready}</dd>
+      </div>
+      <div>
+        <dt>With conflicts</dt>
+        <dd>{m.conflicts}</dd>
+      </div>
+      <div>
+        <dt>Extra requests</dt>
+        <dd>{m.additions}</dd>
+      </div>
+      <div>
+        <dt>Average readiness</dt>
+        <dd>{m.readiness === null ? "—" : m.readiness + "%"}</dd>
+      </div>
+    </dl>
+  );
+}
+function Reminder({ item }: { item: ProjectSummary }) {
+  if (!item.shareUntil || Date.parse(item.shareUntil) <= Date.now()) return null;
+  const days = item.sharedAt ? Math.floor((Date.now() - Date.parse(item.sharedAt)) / 86400000) : 0;
+  const text =
+    "Hi! Just following up on the questions I sent about " +
+    item.title +
+    ". Could you take a look when you have a moment? Your answers will help me confirm the scope and timing. Thank you!";
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Follow-up copied.");
+    } catch {
+      window.prompt("Copy this follow-up", text);
+    }
+  }
+  return (
+    <button type="button" className="reminder" onClick={copy} title="Copy a follow-up message">
+      Waiting on client{days > 0 ? " · " + days + (days === 1 ? " day" : " days") : ""}{" "}
+      <span>Copy follow-up</span>
+    </button>
+  );
+}
 export default function Dashboard() {
+  const [status, setStatus] = useState<ProjectFilter>("All");
   const [results, setResults] = useState<ProjectList | null>(null);
   const [archive, setArchive] = useState(false);
   const [page, setPage] = useState(1);
@@ -44,24 +101,27 @@ export default function Dashboard() {
     const cancel = new AbortController();
     setResults(null);
     setError("");
-    const timer = setTimeout(
-      () => {
-        api
-          .projects(query, archive, page, cancel.signal)
-          .then((data) => {
-            if (!cancel.signal.aborted) setResults(data);
-          })
-          .catch((err) => {
-            if (!cancel.signal.aborted) setError(describe(err));
-          });
-      },
-      query ? 200 : 0,
-    );
+    let generation = 0;
+    const load = () => {
+      const current = ++generation;
+      api
+        .projects(query, archive, page, cancel.signal, status)
+        .then((data) => {
+          if (!cancel.signal.aborted && current === generation) setResults(data);
+        })
+        .catch((err) => {
+          if (!cancel.signal.aborted && current === generation) setError(describe(err));
+        });
+    };
+    const timer = setTimeout(load, query ? 200 : 0);
+    window.addEventListener("client-activity", load);
     return () => {
+      window.removeEventListener("client-activity", load);
       clearTimeout(timer);
       cancel.abort();
     };
-  }, [archive, query, page, revision]);
+  }, [archive, query, page, revision, status]);
+  const filtered = !!query || status !== "All";
   async function update(id: string, operation: () => Promise<unknown>) {
     if (updating) return;
     setError("");
@@ -113,6 +173,7 @@ export default function Dashboard() {
               aria-pressed={archive === !!i}
               onClick={() => {
                 setArchive(!!i);
+                setStatus("All");
                 setPage(1);
               }}
             >
@@ -158,6 +219,22 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      <div className="status-choices" role="group" aria-label="Project status">
+        {filters.map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={f === status}
+            onClick={() => {
+              setStatus(f);
+              setPage(1);
+            }}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+      {results?.metrics && results.metrics.count > 0 && <Overview metrics={results.metrics} />}
       {updating && !action && (
         <div className="sr-only">
           <Pending label={archive ? "Restoring project" : "Archiving project"} />
@@ -182,17 +259,26 @@ export default function Dashboard() {
                 <FileText size={26} strokeWidth={1.4} />
               </div>
             </div>
-            <h2>{query ? "No matches" : archive ? "Archive is empty" : "Start your first project"}</h2>
+            <h2>
+              {filtered ? "No matches" : archive ? "Archive is empty" : "Start your first project"}
+            </h2>
             <p>
-              {query
-                ? "Try a different title or client name."
+              {filtered
+                ? "Try another name or project status."
                 : archive
                   ? "Projects you archive will appear here."
                   : "Paste a message from a client to create your first brief, checklist and reply."}
             </p>
-            {query ? (
-              <button className="pill small" onClick={() => setQuery("")}>
-                Clear search
+            {filtered ? (
+              <button
+                className="pill small"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("All");
+                  setPage(1);
+                }}
+              >
+                {status === "All" ? "Clear search" : "Clear filters"}
               </button>
             ) : (
               !archive && (
@@ -217,13 +303,16 @@ export default function Dashboard() {
             </div>
             {results.items.map((item) => (
               <div className="project-line" key={item.id}>
-                <a href={"/workspace/" + item.id} className="project-name">
-                  <h2>
-                    <span title={item.title}>{item.title}</span>
-                    <ArrowUpRight size={16} />
-                  </h2>
-                  {item.client && <span title={item.client}>{item.client}</span>}
-                </a>
+                <div className="min-w-0">
+                  <a href={"/workspace/" + item.id} className="project-name">
+                    <h2>
+                      <span title={item.title}>{item.title}</span>
+                      <ArrowUpRight size={16} />
+                    </h2>
+                    {item.client && <span title={item.client}>{item.client}</span>}
+                  </a>
+                  <Reminder item={item} />
+                </div>
                 <div className="project-state">
                   {projectStatus(item.state)}
                   {item.open > 0 && (

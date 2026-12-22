@@ -1,5 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { initialProposal, scopeFor, stages, type Receipt } from "@/lib/proposal";
+import { Statement } from "../statement";
+import { ApprovalLink } from "./approval-link";
+import { calendar, download } from "./downloads";
 import Modal from "../modal";
 import { ArrowLeft, Printer, Save, Plus, X, FileWarning } from "lucide-react";
 import type { Project, Proposal } from "@/lib/projects";
@@ -18,45 +22,10 @@ export function downloadTasks(rows: Entry[], title: string) {
     ["Task", "Status"],
     ...rows.filter(activeTask).map((row) => [value(row), row.checked ? "Done" : "Open"]),
   ];
-  const url = URL.createObjectURL(
-    new Blob(["\uFEFF" + lines.map((row) => row.map(cell).join(",")).join("\r\n")], {
-      type: "text/csv;charset=utf-8",
-    }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = title + " - checklist.csv";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-const stages = ["Kickoff", "Review on staging", "Launch"];
-function initial(project: Project): Proposal {
-  const detail = (field: string) =>
-    project
-      .review!.editor.rows.filter(
-        (row) =>
-          row.field === field &&
-          !row.deleted &&
-          !row.excluded &&
-          row.status === "Confirmed" &&
-          !row.risk &&
-          !/unlimited (?:edits|changes|revisions)/i.test(value(row)),
-      )
-      .map(value)
-      .join("\n");
-  return (
-    project.proposal ?? {
-      provider: "",
-      currency: "INR",
-      amount: "",
-      rate: "",
-      hours: "",
-      options: [],
-      split: [40, 40, 20],
-      timing: detail("Timeline"),
-      approval: detail("Approval"),
-      assumptions: "",
-    }
+  download(
+    title + " - checklist.csv",
+    "\uFEFF" + lines.map((row) => row.map(cell).join(",")).join("\r\n"),
+    "text/csv",
   );
 }
 export function ProposalView({
@@ -68,14 +37,14 @@ export function ProposalView({
   close: () => void;
   saved: (p: Project) => void;
 }) {
-  const [data, edit] = useState(() => initial(project));
+  const [data, edit] = useState(() => initialProposal(project));
   const [pending, wait] = useState<"save" | "print" | null>(null);
   const busy = pending !== null;
   const [error, fail] = useState("");
   const [dirty, mark] = useState(false);
-  const rows = project.review!.editor.rows;
-  const work = rows.filter(activeTask).map(value);
-  const exclusions = rows.filter((row) => row.excluded && !row.deleted).map(value);
+  const [receipt, view] = useState<Receipt | null>(null);
+  const scope = scopeFor(project, data);
+  const approved = project.approvals?.find((r) => JSON.stringify(r.scope) === JSON.stringify(scope));
   const unresolved = project.review!.original.filter((row) => row.issue).length;
   const money = (n: number) =>
     new Intl.NumberFormat(undefined, { style: "currency", currency: data.currency }).format(n);
@@ -89,13 +58,13 @@ export function ProposalView({
   const validRange = data.options.every(
     (o) => !o.enabled || (o.low !== "" && o.high !== "" && +o.high >= +o.low),
   );
-  const valid =
+  const validSplit =
     data.split.reduce((a, b) => a + b, 0) === 100 &&
     data.split.every((n) => Number.isInteger(n) && n >= 0);
-  const amount = Math.round(Number(data.amount) * 100);
-  const first = Math.round((amount * data.split[0]) / 100);
-  const throughSecond = Math.round((amount * (data.split[0] + data.split[1])) / 100);
-  const payments = [first, throughSecond - first, amount - throughSecond];
+  const dates = !!data.issued && !!data.validUntil && data.issued <= data.validUntil;
+  const valid = validSplit && dates;
+  const [end, choose] = useState<"low" | "high">("low");
+  const estimate = (end === "high" ? high : low) * Number(data.rate);
   const [discard, setDiscard] = useState(false);
   function back() {
     if (busy) return;
@@ -140,6 +109,22 @@ export function ProposalView({
       />
     </label>
   );
+  if (receipt)
+    return (
+      <div className="proposal-page">
+        <div className="proposal-actions">
+          <button className="text-btn" onClick={() => view(null)}>
+            <ArrowLeft size={15} />
+            Back to proposal
+          </button>
+          <button className="pill small primary" onClick={() => window.print()}>
+            <Printer size={15} />
+            Print receipt
+          </button>
+        </div>
+        <Statement scope={receipt.scope} receipt={receipt} />
+      </div>
+    );
   return (
     <div className="proposal-page">
       {discard && (
@@ -211,6 +196,14 @@ export function ProposalView({
               {unresolved > 0 ? " " + unresolved + " details still need your attention." : ""}
             </p>
           </div>
+          <ApprovalLink
+            project={project}
+            dirty={dirty}
+            disabled={busy}
+            approved={!!approved}
+            view={view}
+            refresh={saved}
+          />
           <label>
             Prepared by
             <input
@@ -219,6 +212,36 @@ export function ProposalView({
               onChange={(e) => set({ provider: e.target.value })}
             />
           </label>
+          <div className="price-row">
+            <label>
+              Issue date
+              <input
+                type="date"
+                value={data.issued ?? ""}
+                onChange={(e) => set({ issued: e.target.value })}
+              />
+            </label>
+            <label>
+              Valid until
+              <input
+                type="date"
+                min={data.issued}
+                value={data.validUntil ?? ""}
+                onChange={(e) => set({ validUntil: e.target.value })}
+              />
+            </label>
+          </div>
+          {!dates ? (
+            <p role="alert">Enter both dates, with the issue date first.</p>
+          ) : (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => calendar(project.title, data.validUntil!)}
+            >
+              Add expiry to calendar
+            </button>
+          )}
           {(["timing", "assumptions", "approval"] as const).map((k, i) => (
             <label key={k}>
               {["Timeline", "Assumptions and responsibilities", "Approval criteria"][i]}
@@ -230,6 +253,15 @@ export function ProposalView({
               />
             </label>
           ))}
+          <label>
+            Changes to scope
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={data.changes ?? ""}
+              onChange={(e) => set({ changes: e.target.value })}
+            />
+          </label>
           <div className="price-row">
             <label>
               Currency
@@ -245,7 +277,8 @@ export function ProposalView({
             <summary>Estimate extra work</summary>
             <p>
               Enter your own hours and rate. Toggle options to see what changes. These estimates stay
-              private.
+              private. Enabling a paid option from the review includes it in the proposal. Check the fee
+              before saving.
             </p>
             <div className="price-row">
               {number("Hourly rate", data.rate, (rate) => set({ rate }))}
@@ -267,18 +300,24 @@ export function ProposalView({
                     />
                     <input
                       aria-label={"Option " + (i + 1)}
+                      readOnly={!!o.findingId}
                       maxLength={160}
                       placeholder="Describe the extra work"
                       value={o.label}
                       onChange={(e) => change({ label: e.target.value })}
                     />
-                    <button
-                      aria-label={"Remove option " + (i + 1)}
-                      onClick={() => set({ options: data.options.filter((_, n) => i !== n) })}
-                    >
-                      <X size={17} />
-                    </button>
+                    {!o.findingId && (
+                      <button
+                        aria-label={"Remove option " + (i + 1)}
+                        onClick={() => set({ options: data.options.filter((_, n) => i !== n) })}
+                      >
+                        <X size={17} />
+                      </button>
+                    )}
                   </div>
+                  {o.findingId && (
+                    <p>Linked to the review. Change the scope decision there to remove it.</p>
+                  )}
                   <div className="price-row">
                     {number("Minimum hours", o.low, (low) => change({ low }))}
                     {number("Maximum hours", o.high, (high) => change({ high }))}
@@ -305,6 +344,28 @@ export function ProposalView({
             ) : (
               <p>Enter both estimates with the higher number last.</p>
             )}
+            {validRange && +data.rate > 0 && high > 0 && (
+              <div className="actions apply-quote">
+                {low !== high && (
+                  <select
+                    aria-label="Estimate to use"
+                    value={end}
+                    onChange={(e) => choose(e.target.value === "high" ? "high" : "low")}
+                  >
+                    <option value="low">Low · {money(low * +data.rate)}</option>
+                    <option value="high">High · {money(high * +data.rate)}</option>
+                  </select>
+                )}
+                <button
+                  type="button"
+                  className="pill small"
+                  disabled={!(estimate > 0 && estimate < 1e10)}
+                  onClick={() => set({ amount: estimate.toFixed(2) })}
+                >
+                  Apply estimate to quote
+                </button>
+              </div>
+            )}
           </details>
           <h3>Payment split</h3>
           {stages.map((stage, i) => (
@@ -323,47 +384,9 @@ export function ProposalView({
               />
             </label>
           ))}
-          {!valid && <p role="alert">The three percentages must add up to 100.</p>}
+          {!validSplit && <p role="alert">The three percentages must add up to 100.</p>}
         </section>
-        <article className="paper">
-          <small>{data.provider || "Project proposal"}</small>
-          <h1>Statement of work</h1>
-          <h2>{project.title}</h2>
-          {project.client && <p>Prepared for {project.client}</p>}
-          <h3>Work included</h3>
-          {work.length ? (
-            <ul>
-              {work.map((v, i) => (
-                <li key={i}>{v}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>To be agreed</p>
-          )}
-          <div className="outside">
-            <h3>Out of scope · Confirmed exclusions</h3>
-            {exclusions.length ? (
-              exclusions.map((v, i) => <p key={i}>{v}</p>)
-            ) : (
-              <p>No exclusions confirmed.</p>
-            )}
-          </div>
-          <h3>Timeline</h3>
-          <p>{data.timing || "To be agreed"}</p>
-          <h3>Assumptions and responsibilities</h3>
-          <p>{data.assumptions || "To be agreed"}</p>
-          <h3>Approval criteria</h3>
-          <p>{data.approval || "To be agreed"}</p>
-          <h3>Payment schedule</h3>
-          <p>Total fee · {data.amount ? money(Number(data.amount)) : "To be agreed"}</p>
-          {stages.map((stage, i) => (
-            <div className="payment" key={i}>
-              <span>{stage}</span>
-              <b>{data.split[i]}%</b>
-              {data.amount && <span>{money(payments[i] / 100)}</span>}
-            </div>
-          ))}
-        </article>
+        <Statement scope={scope} receipt={approved} />
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import { IntakeTools } from "../intake-tools";
 import { takeMessage } from "@/lib/preview";
 import { Breadcrumbs } from "../navigation/breadcrumbs";
 import { ReviewProgress } from "../loading";
+import { AiConsent } from "./ai-consent";
 
 export default function Composer({ project, cancel }: { project?: Project; cancel?: () => void }) {
   const { ai } = useAccount();
@@ -65,7 +66,7 @@ export default function Composer({ project, cancel }: { project?: Project; cance
     if (!title.trim()) return setError("Give this project a name.");
     if (error && (mode !== "draft" || message.length > limit)) return setError(error);
     if (mode === "ai" && (!ai || !consent))
-      return setError("Confirm permission to send the message to Groq.");
+      return setError("Confirm that AI can review this message or choose Standard.");
     if (project?.review && !confirmed) {
       setReplace(true);
       return;
@@ -175,6 +176,7 @@ export default function Composer({ project, cancel }: { project?: Project; cance
             }}
           />
           <IntakeTools
+            target="message"
             text={message}
             set={(s) => {
               setMessage(s);
@@ -218,30 +220,18 @@ export default function Composer({ project, cancel }: { project?: Project; cance
                     onClick={() => setAssisted(true)}
                   >
                     <Sparkles size={14} />
-                    AI assisted
+                    AI
                   </button>
                 </div>
               </div>
               <div className="privacy">
                 {assisted ? (
-                  <>
-                    <p>
-                      Groq checks the message for details you may have missed. It may temporarily keep
-                      messages to investigate errors or misuse.{" "}
-                      <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">
-                        Data policy ↗
-                      </a>
-                    </p>
-                    <label className="flex items-start gap-3 mt-3">
-                      <input
-                        type="checkbox"
-                        disabled={!!pending}
-                        checked={consent}
-                        onChange={(e) => setConsent(e.target.checked)}
-                      />
-                      Send this message to Groq for this review.
-                    </label>
-                  </>
+                  <AiConsent
+                    content="message"
+                    checked={consent}
+                    disabled={!!pending}
+                    onChange={setConsent}
+                  />
                 ) : (
                   <p>Your message stays in BriefReady.</p>
                 )}

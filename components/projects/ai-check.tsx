@@ -9,6 +9,7 @@ import { fieldLabel } from "@/lib/model";
 import { useAccount } from "../workspace";
 import { Pending } from "../loading";
 import Modal from "../modal";
+import { AiConsent } from "./ai-consent";
 
 type Props = {
   project: Project;
@@ -36,7 +37,7 @@ export function AiCheckButton(props: Props) {
         onClick={() => setOpen(true)}
       >
         <Sparkles size={16} /> AI check
-        {report && report.sourceLength === source.length && <span aria-hidden="true" />}
+        {report && !report.stale && <span aria-hidden="true" />}
       </button>
       {open && <CheckDialog {...props} available={ai} close={() => setOpen(false)} />}
     </>
@@ -93,25 +94,16 @@ function CheckDialog({
             <>
               <details>
                 <summary>
-                  See what goes to Groq <ChevronDown size={16} />
+                  Preview the conversation <ChevronDown size={16} />
                 </summary>
                 <p>{source}</p>
               </details>
-              <p className="ai-privacy">
-                Only the text above is shared. Private notes and proposal settings stay here.{" "}
-                <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">
-                  Data policy ↗
-                </a>
-              </p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  disabled={busy || conflict}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                Send this conversation to Groq for this check.
-              </label>
+              <AiConsent
+                content="conversation"
+                checked={consent}
+                disabled={busy || conflict}
+                onChange={setConsent}
+              />
               {error && <p role="alert">{error}</p>}
               <div className="actions justify-end">
                 {report && (
@@ -157,7 +149,7 @@ function CheckDialog({
       ) : (
         <Report
           report={report}
-          stale={source.length !== report.sourceLength}
+          stale={!!report.stale}
           questions={questions}
           runAgain={
             canRun

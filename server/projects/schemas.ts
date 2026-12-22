@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { fields, limit } from "../../lib/model";
+import { filters } from "../../lib/projects";
+import { languages } from "../../lib/reply-language";
 
 export const version = z.int().positive();
-export const aiCheckSchema = z.strictObject({ version, consent: z.literal(true) });
+export const aiCheckSchema = z.strictObject({
+  version,
+  consent: z.literal(true, "Confirm that AI can review this conversation."),
+});
 export const projectId = z.uuid("This project link is incomplete. Open it from My projects.");
 const title = z.string().trim().min(1, "Name your project.").max(100);
 const client = z.string().trim().max(100);
@@ -19,7 +24,10 @@ export const requestSchema = z
     if (data.mode !== "draft" && !data.message.trim())
       ctx.addIssue({ code: "custom", message: "Enter the client message." });
     if (data.mode === "ai" && data.consent !== true)
-      ctx.addIssue({ code: "custom", message: "Confirm permission to send this message to Groq." });
+      ctx.addIssue({
+        code: "custom",
+        message: "Confirm that AI can review this message or choose Standard.",
+      });
   });
 export const updateSchema = z.strictObject({ version, request: requestSchema });
 export const metaSchema = z
@@ -31,6 +39,8 @@ export const metaSchema = z
   })
   .refine((v) => Object.keys(v).length > 1, "Supply a change.");
 export const listSchema = z.strictObject({
+  status: z.enum(filters).default("All"),
+  summary: z.literal("true").optional(),
   query: z.string().trim().max(100).default(""),
   archived: z.enum(["true", "false"]).default("false"),
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -56,6 +66,7 @@ const question = z.strictObject({
 export const editorSchema = z.strictObject({
   version,
   tone: z.enum(["Chat", "Email", "Firm boundary"]),
+  language: z.enum(languages).optional(),
   format: z.enum(["Plain text", "Markdown"]),
   rows: z.array(row).max(500),
   list: z.array(question).max(500),
@@ -65,29 +76,35 @@ export type Edits = z.infer<typeof editorSchema>;
 const numberInput = z.string().regex(/^(?:\d{1,10}(?:\.\d{1,2})?)?$/);
 export const proposalSchema = z.strictObject({
   version,
-  proposal: z.strictObject({
-    provider: z.string().max(160),
-    timing: z.string().max(3000),
-    approval: z.string().max(3000),
-    assumptions: z.string().max(5000),
-    currency: z.enum(["INR", "USD", "EUR", "GBP"]),
-    amount: numberInput,
-    split: z
-      .array(z.number().int().min(0).max(100))
-      .length(3)
-      .refine((parts) => parts.reduce((sum, n) => n + sum, 0) === 100),
-    hours: numberInput,
-    rate: numberInput,
-    options: z
-      .array(
-        z.strictObject({
-          label: z.string().max(160),
-          low: numberInput,
-          high: numberInput,
-          enabled: z.boolean(),
-        }),
-      )
-      .max(12),
-  }),
+  proposal: z
+    .strictObject({
+      issued: z.iso.date().optional(),
+      validUntil: z.iso.date().optional(),
+      changes: z.string().max(2000).optional(),
+      provider: z.string().max(160),
+      timing: z.string().max(3000),
+      approval: z.string().max(3000),
+      assumptions: z.string().max(5000),
+      currency: z.enum(["INR", "USD", "EUR", "GBP"]),
+      amount: numberInput,
+      split: z
+        .array(z.number().int().min(0).max(100))
+        .length(3)
+        .refine((parts) => parts.reduce((sum, n) => n + sum, 0) === 100),
+      hours: numberInput,
+      rate: numberInput,
+      options: z
+        .array(
+          z.strictObject({
+            label: z.string().max(160),
+            findingId: z.string().min(1).max(80).optional(),
+            low: numberInput,
+            high: numberInput,
+            enabled: z.boolean(),
+          }),
+        )
+        .max(12),
+    })
+    .refine((p) => !p.issued || !p.validUntil || p.validUntil >= p.issued, "Check proposal dates."),
 });
 export const replySchema = z.strictObject({ version, text: z.string().trim().min(1).max(limit) });

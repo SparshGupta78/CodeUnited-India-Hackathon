@@ -12,6 +12,9 @@ const settings = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   APP_ORIGIN: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).default(""),
   GROQ_API_KEY: z.string().trim().default(""),
+  GITHUB_CLIENT_ID: z.string().trim().default(""),
+  GITHUB_CLIENT_SECRET: z.string().trim().default(""),
+  TRELLO_APP_KEY: z.string().trim().default(""),
   GROQ_MODEL: z.string().trim().min(1).default("qwen/qwen3.8-27b"),
 });
 export const env = settings.parse(process.env);

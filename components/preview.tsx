@@ -17,6 +17,7 @@ import { questions, activeTask, replyText } from "@/lib/draft";
 import { limit, validate, type Finding } from "@/lib/model";
 import { carryMessage } from "@/lib/preview";
 import { cleanThread } from "@/lib/intake";
+import { detectLanguage } from "@/lib/reply-language";
 import { Insights, Risk } from "./insights";
 import { IntakeTools } from "./intake-tools";
 import { Skeleton } from "./loading";
@@ -41,9 +42,26 @@ const features = [
       "Get a short list of questions, with conflicting instructions first. In your project you can edit the wording and choose chat or email.",
   },
 ];
-function PreviewContent({ rows, view }: { rows: Finding[]; view: number }) {
+function Evidence({ row, source, label }: { row: Finding; source: string; label: string }) {
+  if (!row.quotes.length) return <span>{label}</span>;
+  return (
+    <details className="preview-evidence">
+      <summary>{label}</summary>
+      {row.quotes.map((q) => (
+        <p key={q.start}>
+          {q.start > 45 ? "…" : ""}
+          {source.slice(Math.max(0, q.start - 45), q.start)}
+          <mark>{q.text}</mark>
+          {source.slice(q.end, q.end + 45)}
+          {q.end + 45 < source.length ? "…" : ""}
+        </p>
+      ))}
+    </details>
+  );
+}
+function PreviewContent({ rows, view, source }: { rows: Finding[]; view: number; source: string }) {
   if (view === 2) {
-    const reply = replyText(questions(rows), "Chat", "Plain text");
+    const reply = replyText(questions(rows), "Chat", "Plain text", detectLanguage(source));
     return (
       <p className="preview-reply">
         {reply || "We didn’t spot any open questions. Check the message once more before quoting."}
@@ -62,13 +80,15 @@ function PreviewContent({ rows, view }: { rows: Finding[]; view: number }) {
       {list.map((row) => (
         <div key={row.id} className={"preview-entry " + (view === 1 ? "preview-task" : "")}>
           {view === 1 ? <Check size={16} /> : <small>{row.name}</small>}
-          <span>{row.value}</span>
+          <Evidence row={row} source={source} label={row.value} />
         </div>
       ))}
       {!!excluded.length && (
         <div className="preview-entry">
           <small>Left out</small>
-          {excluded.map((row) => row.value).join(" · ")}
+          {excluded.map((row) => (
+            <Evidence key={row.id} row={row} source={source} label={row.value} />
+          ))}
         </div>
       )}
       {view === 0 && !!missing.length && (
@@ -77,7 +97,7 @@ function PreviewContent({ rows, view }: { rows: Finding[]; view: number }) {
           {missing.map((row) => (
             <div key={row.id}>
               <Risk row={row} /> {row.name}
-              {row.quotes[0] && <span className="text-secondary"> — “{row.quotes[0].text}”</span>}
+              {row.quotes[0] && <Evidence row={row} source={source} label="Show source" />}
             </div>
           ))}
         </div>
@@ -182,7 +202,7 @@ export function Preview() {
                   setError("");
                 }}
               />
-              <IntakeTools text={message} set={setMessage} />
+              <IntakeTools target="preview-message" text={message} set={setMessage} />
               <div className="trial-hint">
                 <LockKeyhole size={14} />
                 <span>We don’t save previews. Leave out private details.</span>
@@ -211,7 +231,7 @@ export function Preview() {
                 aria-label={features[view].title + " preview"}
                 aria-live="polite"
               >
-                <PreviewContent rows={rows} view={view} />
+                <PreviewContent rows={rows} view={view} source={cleanThread(message).text} />
               </div>
               <div className="trial-bottom">
                 <button className="subtle-action" onClick={() => reset()}>

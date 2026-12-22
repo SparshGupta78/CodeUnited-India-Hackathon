@@ -5,17 +5,13 @@ import { api, describe } from "@/lib/api";
 import { LoadingPage, Pending } from "./loading";
 import { Brand } from "./shared";
 
-function suggestions(question: string) {
-  if (/should we include|included at launch/i.test(question)) return ["Include it", "Leave it out"];
-  if (/who .*provide|who .*supply|who .*set up/i.test(question))
-    return ["I’ll provide it", "Please include this in your quote"];
-  if (/date|deadline|go live/i.test(question)) return ["Flexible deadline"];
-  if (/revision rounds/i.test(question)) return ["One round", "Two rounds", "Three rounds"];
-  if (/budget|spending/i.test(question)) return ["Flexible budget", "Please suggest options"];
-  return [];
-}
+import { answerLabels, answerLanguage, answerSuggestions } from "@/lib/answer-language";
+import { languageCodes, type ReplyLanguage } from "@/lib/reply-language";
+
 export default function ClientQuestions({ token }: { token: string }) {
   const [questions, set] = useState<string[] | null>(null);
+  const [language, setLanguage] = useState<ReplyLanguage>("English");
+  const labels = answerLabels[language];
   const [answers, write] = useState<string[]>([]);
   const [error, fail] = useState("");
   const [done, finish] = useState(false);
@@ -24,9 +20,10 @@ export default function ClientQuestions({ token }: { token: string }) {
     let active = true;
     api
       .shared(token)
-      .then(({ questions }) => {
+      .then(({ questions, locale }) => {
         if (active) {
           set(questions);
+          setLanguage(answerLanguage(locale));
           write(questions.map(() => ""));
         }
       })
@@ -42,19 +39,20 @@ export default function ClientQuestions({ token }: { token: string }) {
   }
   if (!questions && !error) return <LoadingPage label="Opening your questions" />;
   return (
-    <main className="answer-page">
+    <main className="answer-page" lang={languageCodes[language]}>
       <header className="sitebar">
         <Brand />
-        <span className="eyebrow">Client questions</span>
+        <span className="eyebrow">{labels.title}</span>
       </header>
       <div className="answer-wrap">
         {done ? (
           <div role="status">
             <CheckCircle2 size={38} className="amber mb-6" />
             <h1>
-              Answers sent<span className="amber">.</span>
+              {labels.sent}
+              <span className="amber">.</span>
             </h1>
-            <p>Thank you. The person who shared this link can now see your answers.</p>
+            <p>{labels.thanks}</p>
           </div>
         ) : !questions ? (
           <div role="alert">
@@ -80,15 +78,15 @@ export default function ClientQuestions({ token }: { token: string }) {
             }}
           >
             <div className="eyebrow section-label">
-              {questions.length} {questions.length === 1 ? "question" : "questions"}
+              {questions.length}
+              {language === "Bengali" ? "" : " "}
+              {questions.length === 1 ? labels.one : labels.many}
             </div>
             <h1>
-              Let’s confirm the details<span className="amber">.</span>
+              {labels.heading}
+              <span className="amber">.</span>
             </h1>
-            <p>
-              Answer what you can. You can send this form once. Leave out passwords and private
-              information.
-            </p>
+            <p>{labels.instructions}</p>
             {questions.map((q, i) => (
               <section key={i}>
                 <label htmlFor={"q" + i}>
@@ -96,7 +94,7 @@ export default function ClientQuestions({ token }: { token: string }) {
                   {q}
                 </label>
                 <div className="answer-chips">
-                  {[...suggestions(q), "Not sure yet"].map((choice) => (
+                  {[...answerSuggestions(q, language), labels.unknown].map((choice) => (
                     <button
                       key={choice}
                       type="button"
@@ -115,7 +113,7 @@ export default function ClientQuestions({ token }: { token: string }) {
                   rows={3}
                   value={answers[i] || ""}
                   onChange={(e) => change(i, e.target.value)}
-                  placeholder="Write your answer…"
+                  placeholder={labels.placeholder}
                 />
               </section>
             ))}
@@ -125,7 +123,7 @@ export default function ClientQuestions({ token }: { token: string }) {
               aria-busy={busy}
               disabled={busy || !answers.some((a) => a.trim())}
             >
-              {busy ? <Pending label="Sending answers" /> : "Send answers"}
+              {busy ? <Pending label={labels.sending} /> : labels.send}
               {!busy && <ArrowUpRight size={17} />}
             </button>
           </form>

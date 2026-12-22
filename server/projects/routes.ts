@@ -1,4 +1,9 @@
-import { manageShares } from "./sharing";
+import { manageShares, selectedQuestions } from "./sharing";
+import { scopeFor } from "../../lib/proposal";
+import { resolveLanguage } from "../../lib/reply-language";
+import { ownerApprovals } from "./approvals";
+import { decide } from "./decisions";
+import { z } from "zod";
 import { advance, revision } from "./revisions";
 import { Router, type Response } from "express";
 import type { Database } from "../core/database";
@@ -10,6 +15,7 @@ import { projectsFor, projectNotice } from "./repository";
 import { applyEdits } from "./editor";
 import {
   aiCheckSchema,
+  version as versionSchema,
   editorSchema,
   proposalSchema,
   replySchema,
@@ -33,10 +39,25 @@ export function projectRoutes(db: Database) {
   const repo = (res: Response) => projectsFor(db, res.locals.user.id);
   router.use(requireAccount(db));
   router.use(manageShares(db));
+  router.use(ownerApprovals(db));
+  router.post("/:id/decision", async (req, res) => {
+    const id = projectId.parse(req.params.id);
+    const { version, row, decision } = z
+      .strictObject({
+        version: versionSchema,
+        row: z.string().min(1).max(80),
+        decision: z.enum(["accepted", "option", "excluded"]),
+      })
+      .parse(req.body);
+    const projects = repo(res);
+    const prior = await projects.read(id, version);
+    if (prior.archived) throw new HttpError(409, "Restore the project to make changes.");
+    res.json(await projects.update(id, version, decide(prior, row, decision)));
+  });
 
   router.get("/", async (req, res) => {
-    const { query, archived, page } = listSchema.parse(req.query);
-    res.json(await repo(res).list(query, archived === "true", page));
+    const { query, archived, page, status, summary } = listSchema.parse(req.query);
+    res.json(await repo(res).list(query, archived === "true", page, status, !!summary));
   });
   router.post("/", reviewLimit, async (req, res) => {
     const data = await contents(requestSchema.parse(req.body));
@@ -101,21 +122,39 @@ export function projectRoutes(db: Database) {
     const { version, proposal } = proposalSchema.parse(req.body);
     const prior = await repo(res).read(id, version);
     if (!prior.review) throw new HttpError(409, "Review this request before writing a proposal.");
-    res.json(await repo(res).update(id, version, { proposal }));
+    const changed =
+      !prior.proposal ||
+      JSON.stringify(scopeFor(prior, prior.proposal)) !== JSON.stringify(scopeFor(prior, proposal));
+    res.json(
+      await repo(res).update(id, version, { proposal, ...(changed ? { approvalLink: null } : {}) }),
+    );
   });
   router.put("/:id/editor", async (req, res) => {
     const id = projectId.parse(req.params.id);
     const input = editorSchema.parse(req.body);
     const projects = repo(res);
-    const { review, tasks, done } = await projects.read(id, input.version);
+    const prior = await projects.read(id, input.version);
+    const { review, tasks, done } = prior;
     if (!review) throw new HttpError(409, "Review this request before editing it.");
+    const oldScope = prior.proposal && scopeFor(prior, prior.proposal);
+    const shared = () =>
+      selectedQuestions(
+        review.editor.list,
+        resolveLanguage(review.editor.language, prior.message, prior.history),
+      );
+    const previous = shared();
     review.editor = applyEdits(review.original, input);
+    const questionsChanged = JSON.stringify(previous) !== JSON.stringify(shared());
+    const scopeChanged =
+      prior.proposal && JSON.stringify(oldScope) !== JSON.stringify(scopeFor(prior, prior.proposal));
     const counts = stats(review);
     const wasComplete = tasks > 0 && done === tasks;
     const complete = counts.tasks > 0 && counts.done === counts.tasks;
     const changed = complete !== wasComplete;
     const saved = await projects.update(id, input.version, {
       review,
+      ...(questionsChanged ? { share: null } : {}),
+      ...(scopeChanged ? { approvalLink: null } : {}),
       ...counts,
       ...(changed
         ? {
@@ -125,7 +164,14 @@ export function projectRoutes(db: Database) {
           }
         : {}),
     });
-    res.json({ version: saved.version, updatedAt: saved.updatedAt, activityChanged: changed });
+    res.json({
+      version: saved.version,
+      updatedAt: saved.updatedAt,
+      activityChanged: changed,
+      questionsChanged,
+      shareUntil: saved.shareUntil,
+      approvalUntil: saved.approvalUntil,
+    });
   });
   router.delete("/:id", async (req, res) => {
     const { version } = removeSchema.parse(req.body);

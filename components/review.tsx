@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { ignoredCount } from "@/lib/intake";
+import { languages, questionText, resolveLanguage, type Language } from "@/lib/reply-language";
 import Breakdown from "./projects/breakdown";
 import { PasteReply, ProjectActions } from "./projects/replies";
 import { ClientLink } from "./projects/client-link";
@@ -39,8 +40,13 @@ import { Source, Citations, type Location, type Locate } from "./source";
 import { CopyBar } from "./copy";
 import Modal from "./modal";
 import { Breadcrumbs } from "./navigation/breadcrumbs";
-import type { Project, Analysis, Editor, Confirmation } from "@/lib/projects";
-import { useEditor } from "./projects/use-editor";
+import type { Project, Analysis, Confirmation } from "@/lib/projects";
+import { ScopeActions } from "./projects/scope-actions";
+import { SendReply } from "./projects/send-reply";
+import { TaskExport } from "./projects/task-export";
+import type { Service } from "@/lib/task-exports";
+import { download } from "./projects/downloads";
+import { useEditor, type Saved } from "./projects/use-editor";
 import { AiCheckButton } from "./projects/ai-check";
 import { notify } from "./navigation/toasts";
 import { Pending } from "./loading";
@@ -50,11 +56,11 @@ type Tab = (typeof tabs)[number];
 const icons = [ScanText, FileText, ListChecks, MessageSquare];
 type Props = {
   project: Project;
-  onChecked: (project: Project) => void;
+  refresh: (project: Project) => void;
   update: (result: Project) => void;
   onDirty: (dirty: boolean) => void;
   analysis: Analysis;
-  onSaved: (editor: Editor, version: number) => void;
+  onSaved: Saved;
   editRequest: () => void;
   confirm: (options: Confirmation) => void;
 };
@@ -70,7 +76,11 @@ function Status({ item }: { item: Finding }) {
   return (
     <span className={"status " + item.status.toLowerCase()}>
       {item.excluded
-        ? "Left out by the client"
+        ? item.decision === "option"
+          ? "Paid option"
+          : item.decision === "excluded"
+            ? "Out of scope"
+            : "Left out by the client"
         : item.issue?.priority === 0
           ? "Conflicting instructions"
           : item.status}
@@ -116,7 +126,7 @@ function ProjectTitle({ title, client }: Pick<Project, "title" | "client">) {
 export default function Review({
   project,
   analysis,
-  onChecked,
+  refresh,
   onSaved,
   editRequest,
   confirm,
@@ -127,6 +137,15 @@ export default function Review({
   const [proposal, showProposal] = useState(false);
   const { original, mode } = analysis;
   const [tab, setTab] = useState<Tab>("Breakdown");
+  const [destination, chooseDestination] = useState<Service | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const service = params.get("export");
+    if (service !== "github" && service !== "trello") return;
+    setTab("Checklist");
+    chooseDestination(service);
+    window.history.replaceState(window.history.state, "", location.pathname);
+  }, []);
   const {
     rows,
     setRows,
@@ -136,11 +155,20 @@ export default function Review({
     setTone,
     format,
     setFormat,
+    language,
+    setLanguage,
     state,
     error,
     flush,
-    acceptCheck,
-  } = useEditor(project.id, project.version, analysis.editor, onSaved);
+  } = useEditor(project.id, project.version, analysis.editor, (editor, response) => {
+    if (response.questionsChanged) {
+      if (link.until) notify("Questions changed. The previous client link is closed.");
+      changeLink({ url: "" });
+    }
+    if (project.approvalUntil && !response.approvalUntil)
+      notify("The scope changed. Create a new approval link.");
+    onSaved(editor, response);
+  });
   const [editing, edit] = useState("");
   const [manualSection, setManualSection] = useState(false);
   const [selection, select] = useState<Location | null>(null);
@@ -160,7 +188,9 @@ export default function Review({
     onDirty(state !== "Saved" || proposal || !!adding || !!editing);
   }, [state, proposal, adding, editing, onDirty]);
   const selectedCount = list.filter((q) => q.selected && (q.edited ?? q.prompt).trim()).length;
-  const preview = replyText(list, tone, format);
+  const detected = resolveLanguage("Auto", project.message, project.history);
+  const replyLanguage = language === "Auto" ? detected : language;
+  const preview = replyText(list, tone, format, replyLanguage);
   const tasks = rows.filter(activeTask);
   const done = tasks.filter((t) => t.checked).length;
   const change = (id: string, patch: Partial<Entry>) =>
@@ -205,7 +235,16 @@ export default function Review({
     window.addEventListener("review-command", command);
     return () => window.removeEventListener("review-command", command);
   }, []);
-  const sourceView = <Source text={source} rows={original} selected={selection} jump={jump} />;
+  const sourceView = (
+    <Source
+      text={source}
+      originalLength={project.message.length}
+      history={project.history}
+      rows={original}
+      selected={selection}
+      jump={jump}
+    />
+  );
   function reset() {
     const reply = tab === "Reply";
     confirm({
@@ -354,16 +393,7 @@ export default function Review({
   );
 
   if (proposal)
-    return (
-      <ProposalView
-        project={project}
-        close={() => showProposal(false)}
-        saved={(result) => {
-          update(result);
-          showProposal(false);
-        }}
-      />
-    );
+    return <ProposalView project={project} close={() => showProposal(false)} saved={refresh} />;
   return (
     <div className="review-shell">
       <div className="save-row">
@@ -413,10 +443,7 @@ export default function Review({
             source={source}
             disabled={state !== "Saved"}
             questions={list}
-            checked={(result) => {
-              acceptCheck(result.version);
-              onChecked(result);
-            }}
+            checked={refresh}
             add={(prompts) => {
               addQuestions(prompts);
               switchTab("Reply");
@@ -463,6 +490,20 @@ export default function Review({
             </button>
             <PasteReply project={project} disabled={state !== "Saved"} update={update} />
           </div>
+          <details className="review-method">
+            <summary>
+              {mode === "Partial"
+                ? "Standard review · AI unavailable"
+                : mode === "Standard"
+                  ? "Standard review"
+                  : "AI review"}
+            </summary>
+            <p>
+              {mode === "AI assisted"
+                ? "Open AI check to see each suggestion alongside your client’s words. Choose which questions to add to your reply."
+                : "Check what your client asked for, what’s missing and which details conflict. Select an underlined phrase to see it in your review."}
+            </p>
+          </details>
           {ignored > 0 && (
             <span className="safety">
               <ShieldCheck size={15} />
@@ -503,6 +544,14 @@ export default function Review({
               <Breakdown
                 source={source}
                 rows={original}
+                actions={(row) => (
+                  <ScopeActions
+                    row={row.id}
+                    project={project}
+                    disabled={state !== "Saved"}
+                    update={update}
+                  />
+                )}
                 previous={project.history?.at(-1)?.before}
                 partial={partial}
                 filter={filter}
@@ -535,6 +584,15 @@ export default function Review({
                 })}
                 {!rows.some((r) => !r.deleted) && (
                   <p className="empty">No entries. Add an entry or reset the brief.</p>
+                )}
+                {rows.some((r) => !r.deleted) && (
+                  <button
+                    type="button"
+                    className="pill small mt-5"
+                    onClick={() => download(project.title + " - brief.md", briefText(rows, "Markdown"))}
+                  >
+                    Download Markdown
+                  </button>
                 )}
                 <CopyBar
                   name="brief"
@@ -570,20 +628,38 @@ export default function Review({
                   );
                 })}
                 {tasks.length > 0 && (
-                  <button
-                    type="button"
-                    className="pill small mt-5"
-                    onClick={() => downloadTasks(rows, project.title)}
-                  >
-                    Download CSV
-                  </button>
+                  <div className="actions">
+                    <TaskExport
+                      project={project}
+                      tasks={tasks}
+                      disabled={state !== "Saved" || project.archived}
+                      destination={destination}
+                      choose={chooseDestination}
+                    />
+                    <button
+                      type="button"
+                      className="pill small mt-5"
+                      onClick={() => downloadTasks(rows, project.title)}
+                    >
+                      Download CSV
+                    </button>
+                    <button
+                      type="button"
+                      className="pill small mt-5"
+                      onClick={() =>
+                        download(project.title + " - checklist.md", checklistText(rows, "Markdown"))
+                      }
+                    >
+                      Download Markdown
+                    </button>
+                  </div>
                 )}
                 {!tasks.length && !editing && (
                   <p className="empty">No tasks yet. Add a task or check the brief.</p>
                 )}
                 {rows.some((r) => r.excluded && !r.deleted) && (
                   <div>
-                    <h3 className="group-label">Left out by the client</h3>
+                    <h3 className="group-label">Outside the base scope</h3>
                     {rows
                       .filter((r) => r.excluded && !r.deleted)
                       .map((r) => (
@@ -612,6 +688,22 @@ export default function Review({
                   <p>
                     {list.length > 0 ? selectedCount + " of " + list.length + " selected. " : ""}Choose
                     the questions to share by link or copy into a message.
+                  </p>
+                </div>
+                <div className="reply-language">
+                  <label>
+                    Reply language
+                    <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                      {languages.map((l) => (
+                        <option key={l} value={l}>
+                          {l === "Auto" ? "Auto · " + detected : l}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p>
+                    Your edits and custom questions keep their wording. Changing shared questions closes
+                    the current link.
                   </p>
                 </div>
                 {controls}
@@ -644,12 +736,12 @@ export default function Review({
                           autoFocus
                           rows={3}
                           aria-label="Question text"
-                          value={q.edited ?? q.prompt}
+                          value={questionText(q, replyLanguage)}
                           onChange={(e) => updateQuestion(q.key, { edited: e.target.value })}
                         />
                       ) : (
                         <p className={!q.selected ? "text-secondary" : ""}>
-                          {(q.edited ?? q.prompt).trim() || "Empty question · omitted"}
+                          {questionText(q, replyLanguage).trim() || "Empty question · omitted"}
                         </p>
                       )}
                       <div className="reason">{q.reason}</div>
@@ -689,6 +781,14 @@ export default function Review({
                   <small>{tone === "Email" ? "Email to client" : "Message to client"}</small>
                   <div className="preview">{preview || "Select a question to preview a reply."}</div>
                 </div>
+                {state === "Saved" && (
+                  <SendReply
+                    text={replyText(list, tone, "Plain text", replyLanguage)}
+                    language={replyLanguage}
+                    link={link}
+                    title={project.title}
+                  />
+                )}
                 <CopyBar name="reply" text={preview} format={format} change={setFormat} />
               </>
             )}

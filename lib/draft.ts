@@ -1,4 +1,5 @@
 import { type Finding, issues, type Issue, unknownValue, fields, fieldLabel } from "./model";
+import { questionText, replyParts, type ReplyLanguage } from "./reply-language";
 
 export type Entry = Finding & {
   edited?: string;
@@ -90,26 +91,32 @@ export function checklistText(rows: Entry[], format: Format) {
     );
   return parts.join("\n\n");
 }
-export function replyText(list: Question[], tone: Tone, format: Format) {
+export function replyText(
+  list: Question[],
+  tone: Tone,
+  format: Format,
+  language: ReplyLanguage = "English",
+) {
   const email = tone === "Email";
+  const parts = replyParts(language, tone);
+  const subject = "Subject — " + (parts?.subject ?? "Project details and next steps");
   const intro =
-    tone === "Firm boundary"
+    parts?.intro ??
+    (tone === "Firm boundary"
       ? "Thanks for the update. I’ll keep the agreed work on track. Before adding anything new, let’s confirm the extra work, cost and timing in writing."
       : email
-        ? (format === "Markdown"
-            ? "**Subject — Project details and next steps**"
-            : "Subject — Project details and next steps") +
-          "\n\nHello,\n\nThank you for sharing your plans. Could you confirm a few details before I prepare an estimate?"
-        : "Thanks for getting in touch! Could you help me with a few details so I can estimate the work?";
+        ? "Hello,\n\nThank you for sharing your plans. Could you confirm a few details before I prepare an estimate?"
+        : "Thanks for getting in touch! Could you help me with a few details so I can estimate the work?");
   const prompts = list
     .filter((q) => q.selected)
-    .map((q) => (q.edited ?? q.prompt).trim())
+    .map((q) => questionText(q, language).trim())
     .filter(Boolean);
   if (!prompts.length) return "";
   return (
+    (email ? (format === "Markdown" ? "**" + subject + "**" : subject) + "\n\n" : "") +
     intro +
     "\n\n" +
     prompts.map((text, i) => i + 1 + ". " + text).join("\n") +
-    (email ? "\n\nThank you for your time.\n\nBest regards" : "")
+    (email ? "\n\n" + (parts?.thanks ?? "Thank you for your time.\n\nBest regards") : "")
   );
 }

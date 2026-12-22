@@ -48,5 +48,5 @@ export function applyEdits(original: Finding[], data: Edits): Editor {
     return { ...base, ...changes };
   });
   if (source.size || prompts.size) invalid();
-  return { rows, list, tone: data.tone, format: data.format };
+  return { rows, list, tone: data.tone, format: data.format, language: data.language };
 }

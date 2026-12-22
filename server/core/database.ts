@@ -19,11 +19,26 @@ export type ProjectRecord = ProjectInfo &
     ownerId: string;
     message: string;
     review: Analysis | null;
-    share?: { digest: string; expires: Date; questions: { key: string; text: string }[] } | null;
+    share?: {
+      digest: string;
+      createdAt?: Date;
+      expires: Date;
+      language?: import("../../lib/reply-language").ReplyLanguage;
+      questions: { key: string; text: string }[];
+    } | null;
+    approvalLink?: {
+      digest: string;
+      expires: Date;
+      scope: import("../../lib/proposal").Scope;
+      fingerprint: string;
+      approved?: boolean;
+    } | null;
+    approvals?: import("../../lib/proposal").Receipt[];
     history?: import("../../lib/progress").Revision[];
     proposal?: import("../../lib/projects").Proposal;
     notification?: { id: string; date: Date; read: boolean; kind: ActivityKind };
     version: number;
+    taskExports?: import("../../lib/task-exports").ExportRecord[];
     archived: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -48,6 +63,7 @@ export async function connectDatabase(uri: string) {
       projects.createIndex({ ownerId: 1, archived: 1, updatedAt: -1, _id: -1 }),
       projects.createIndex({ ownerId: 1, archived: 1, "notification.date": -1 }),
       projects.createIndex({ "share.digest": 1 }, { unique: true, sparse: true }),
+      projects.createIndex({ "approvalLink.digest": 1 }, { unique: true, sparse: true }),
     ]);
     return {
       users,

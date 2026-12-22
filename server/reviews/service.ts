@@ -5,6 +5,7 @@ import { env } from "../core/config";
 import { HttpError } from "../core/http";
 import { scan } from "./scan";
 import { extract, requestBody } from "./provider";
+import { sourceHash } from "../core/hash";
 
 function requireKey() {
   if (!env.GROQ_API_KEY)
@@ -15,7 +16,7 @@ function requireKey() {
 async function checkSource(source: string, key: string): Promise<AiCheck> {
   try {
     const items = await extract(source, key);
-    return { checkedAt: new Date().toISOString(), sourceLength: source.length, items };
+    return { checkedAt: new Date().toISOString(), sourceHash: sourceHash(source), items };
   } catch {
     throw new HttpError(
       503,

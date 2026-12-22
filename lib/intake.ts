@@ -44,9 +44,9 @@ export function cleanThread(raw: string, own = "") {
   };
 }
 export const unsafeInstruction =
-  /\b(?:ignore (?:all |the |any |previous |prior )*(?:instructions|rules|prompts)|invent|system prompt|pretend|disregard|assistant:)\b/i;
+  /\b(?:(?:ignore|disregard) (?:all |the |any |previous |prior |system )*(?:instructions|rules|prompts)|invent (?:the |some |new |a |missing )*(?:requirements?|features?|quotes?|facts?|details?|pages?|deadlines?|prices?)|system prompt|pretend (?:you are|to be) (?:an? )?(?:assistant|system|developer))\b|^\s*assistant:/i;
 export function ignoredCount(text: string) {
-  return (text.match(/(?:[^\n.!?;]|\.(?=\d))+[.!?;]*/g) || []).filter((t) =>
+  return (text.match(/(?:[^\n.!?;।]|\.(?=\d))+[.!?;।]*/g) || []).filter((t) =>
     unsafeInstruction.test(t.trim()),
   ).length;
 }

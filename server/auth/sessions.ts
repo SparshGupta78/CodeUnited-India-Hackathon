@@ -5,6 +5,7 @@ import { origin } from "../core/config";
 import type { Database } from "../core/database";
 import type { Account } from "../../lib/projects";
 import { HttpError } from "../core/http";
+import { disconnect } from "../integrations/connect";
 
 const name = "br_session";
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -21,15 +22,20 @@ function flags(req: Request) {
     path: "/",
   };
 }
+async function endSession(db: Database, id: string) {
+  disconnect(id, "github");
+  disconnect(id, "trello");
+  await db.sessions.deleteOne({ _id: id });
+}
 export async function logout(db: Database, req: Request, res: Response) {
   const _id = current(req);
-  if (_id) await db.sessions.deleteOne({ _id });
+  if (_id) await endSession(db, _id);
   res.clearCookie(name, flags(req));
 }
 export async function signIn(db: Database, req: Request, res: Response, user: Account) {
   const token = randomBytes(32).toString("hex");
   const previous = current(req);
-  if (previous) await db.sessions.deleteOne({ _id: previous });
+  if (previous) await endSession(db, previous);
   await db.sessions.insertOne({
     _id: digest(token),
     userId: user.id,
@@ -50,6 +56,7 @@ export function requireAccount(db: Database): RequestHandler {
     const account = await identify(db, req);
     if (!account) throw new HttpError(401, "Your session has ended. Sign in again.");
     res.locals.user = account;
+    res.locals.sessionId = current(req);
     next();
   };
 }

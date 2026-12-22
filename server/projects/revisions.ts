@@ -66,6 +66,9 @@ export function advance(project: Base, input: string | Answer[]) {
       if (
         /^(?:not sure|unsure|maybe|tbd|i don['’]t know|will confirm|to be confirmed|decide later|not decided)\b/i.test(
           answer,
+        ) ||
+        /^(?:pata nahi|abhi nahi pata|baad mein|malum nahi|पता नहीं|माहित नाही|தெரியவில்லை|తెలియదు|জানি না|निश्चित नहीं|अभी तय नहीं)/i.test(
+          answer,
         )
       ) {
         changes.push({ kind: "Still open", label: prompt, after: answer });
@@ -91,8 +94,16 @@ export function advance(project: Base, input: string | Answer[]) {
         const choice =
           !!row.proposal || /included at launch|should we include|left out/i.test(row.issue!.prompt);
         const excluded =
-          choice && /^(?:no\b|leave (?:it )?out|exclude|do not|don.t include)/i.test(answer);
-        const include = choice && !excluded && /^(?:yes\b|include|add\b)/i.test(answer);
+          choice &&
+          /^(?:no\b|leave (?:it )?out|exclude|do not|don.t include|nahi[n]?\b|nhi\b|nako\b|vendam\b|vaddu\b|नहीं|नको|नाही|வேண்டாம்|వద్దు|না(?:\s|$))/i.test(
+            answer,
+          );
+        const include =
+          choice &&
+          !excluded &&
+          /^(?:yes\b|include|add\b|haa?n?\b|venum\b|kavali\b|pahije\b|हाँ|हां|होय|ஆம்|అవును|হ্যাঁ)/i.test(
+            answer,
+          );
         const work = row.proposal || "Include " + row.name;
         replace(
           row,

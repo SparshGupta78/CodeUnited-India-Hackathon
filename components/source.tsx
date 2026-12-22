@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { unsafeInstruction } from "@/lib/intake";
+import type { Revision } from "@/lib/progress";
+import { useEffect, useRef, useState } from "react";
 import type { Finding, Span } from "@/lib/model";
 
 export type Location = { id: string; start: number; end: number };
@@ -18,12 +20,42 @@ export function Citations({ row, locate }: { row: Finding; locate: Locate }) {
   );
 }
 
+function Filtered({ phrase }: { phrase: string }) {
+  const [show, toggle] = useState(false);
+  return (
+    <button type="button" className="filtered-phrase" aria-expanded={show} onClick={() => toggle(!show)}>
+      {show ? phrase + " · Hide" : "Instruction ignored · Inspect"}
+    </button>
+  );
+}
+function gap(text: string) {
+  if (!unsafeInstruction.test(text) && !/(?:^|[.!?;।\n])\s*assistant:/i.test(text)) return text;
+  return text
+    .split(/((?:[^\n.!?;।]|\.(?=\d))+[.!?;।]*)/g)
+    .map((part, i) => (unsafeInstruction.test(part.trim()) ? <Filtered key={i} phrase={part} /> : part));
+}
+function rounds(text: string, originalLength: number, history: Revision[]) {
+  const parts: { from: number; to: number; record?: Revision }[] = [{ from: 0, to: originalLength }];
+  let start = originalLength;
+  for (const record of history.slice(history.map((r) => r.type).lastIndexOf("Replaced request") + 1)) {
+    if (!text.startsWith("\n\n" + record.text, start))
+      return [{ from: 0, to: text.length, record: undefined }];
+    parts.push({ from: start + 2, to: start + 2 + record.text.length, record });
+    start += 2 + record.text.length;
+  }
+  if (start < text.length) parts.push({ from: start, to: text.length });
+  return parts;
+}
 export function Source({
+  history = [],
+  originalLength,
   text,
   rows,
   selected,
   jump,
 }: {
+  history?: Revision[];
+  originalLength: number;
   text: string;
   rows: Finding[];
   selected: Location | null;
@@ -55,29 +87,64 @@ export function Source({
   const visible = ranges
     .filter((r) => !active || r === active || r.end <= active.start || r.start >= active.end)
     .sort((a, b) => a.start - b.start);
-  let end = 0;
-  const nodes = visible.map((q) => {
-    if (q.start < end) return null;
-    const gap = text.slice(end, q.start);
-    end = q.end;
-    return (
-      <span key={q.start}>
-        {gap}
-        <button
-          aria-current={q.active}
-          className={q.row.status.toLowerCase()}
-          onClick={() => jump(q.row)}
-          title={"View " + q.row.name}
-        >
-          {q.text}
-        </button>
-      </span>
-    );
-  });
+  const parts = rounds(text, originalLength, history);
   return (
     <div className="source-text" ref={ref}>
-      {nodes}
-      {text.slice(end)}
+      {parts.map(({ from, to, record }, index) => {
+        let end = from;
+        const nodes = visible
+          .filter((q) => q.start >= from && q.end <= to)
+          .map((q) => {
+            if (q.start < end) return null;
+            const before = gap(text.slice(end, q.start));
+            end = q.end;
+            const row = q.row;
+            const style =
+              row.issue?.priority === 0
+                ? "conflict"
+                : row.excluded
+                  ? "excluded"
+                  : row.risk === "Added work"
+                    ? "added"
+                    : row.risk
+                      ? "risk"
+                      : row.status.toLowerCase();
+            return (
+              <span key={q.start}>
+                {before}
+                <button
+                  aria-current={q.active}
+                  className={style}
+                  onClick={() => jump(row)}
+                  title={"View " + row.name}
+                >
+                  {q.text}
+                </button>
+              </span>
+            );
+          });
+        const changes = record?.changes.map((c) => c.kind) ?? [];
+        return (
+          <div key={from} className={parts.length > 1 ? "conversation-round" : undefined}>
+            {parts.length > 1 && (
+              <div className="round-label">
+                {record
+                  ? record.type + " · " + new Date(record.date).toLocaleDateString()
+                  : index === 0
+                    ? "Original request"
+                    : "Follow-up"}
+                {Array.from(new Set(changes)).map((k) => (
+                  <span key={k} data-change={k}>
+                    {changes.filter((c) => c === k).length} {k.toLowerCase()}
+                  </span>
+                ))}
+              </div>
+            )}
+            {nodes}
+            {gap(text.slice(end, to))}
+          </div>
+        );
+      })}
     </div>
   );
 }

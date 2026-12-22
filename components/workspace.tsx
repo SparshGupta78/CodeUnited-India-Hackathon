@@ -220,7 +220,8 @@ export default function Workspace({ children }: { children: ReactNode }) {
               </summary>
               <p>
                 Changing a line in your brief updates its task. Edits save automatically. You can return
-                to the client’s original words at any time.
+                to the client’s original words at any time. In Checklist, choose GitHub Issues or Trello
+                to turn unfinished tasks into issues or cards.
               </p>
             </details>
             <details>
@@ -228,9 +229,9 @@ export default function Workspace({ children }: { children: ReactNode }) {
                 Ask questions and track replies <ChevronDown size={16} />
               </summary>
               <p>
-                In Reply, choose questions and copy a message or create a link. Clients see only the
-                selected questions. You can also paste their reply. Open History to see new answers,
-                added work and conflicting details.
+                In Reply, check the suggested language or choose another one. Select questions and copy a
+                message or create a link. Clients see only the selected questions. You can also paste
+                their reply. Open History to see new answers, added work and conflicting details.
               </p>
             </details>
             <details>

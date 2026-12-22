@@ -40,16 +40,26 @@ export default function ProjectView({ id }: { id: string }) {
         if (
           !live ||
           event.version <= project.version ||
-          !["answers", "reply"].includes(event.kind ?? "")
+          !["answers", "reply", "approved"].includes(event.kind ?? "")
         )
           return;
-        if (unsaved) {
+        const approval = event.kind === "approved" && event.version === project.version + 1;
+        if (unsaved && !approval) {
           setStale(true);
           return;
         }
         const latest = await api.project(id, new AbortController().signal);
         if (!live) return;
+        const newApproval =
+          approval &&
+          latest.version === event.version &&
+          (latest.approvals?.length ?? 0) === (project.approvals?.length ?? 0) + 1;
+        if (unsaved && !newApproval) {
+          setStale(true);
+          return;
+        }
         setProject(latest);
+        if (!newApproval) bump((n) => n + 1);
         setStale(false);
         activityChanged();
       } catch {
@@ -82,7 +92,7 @@ export default function ProjectView({ id }: { id: string }) {
     <>
       {stale && (
         <p className="notice" role="alert">
-          New answers arrived. Keep a copy of any unsaved work before reloading.
+          This project has changed. Keep a copy of any unsaved work before reloading.
         </p>
       )}
       <Review
@@ -95,10 +105,12 @@ export default function ProjectView({ id }: { id: string }) {
         }}
         project={project}
         analysis={project.review}
-        onChecked={setProject}
-        onSaved={(editor, version) =>
+        refresh={setProject}
+        onSaved={(editor, { version, shareUntil, approvalUntil }) =>
           setProject((prev) =>
-            prev?.review ? { ...prev, version, review: { ...prev.review, editor } } : prev,
+            prev?.review
+              ? { ...prev, version, shareUntil, approvalUntil, review: { ...prev.review, editor } }
+              : prev,
           )
         }
         editRequest={() => {

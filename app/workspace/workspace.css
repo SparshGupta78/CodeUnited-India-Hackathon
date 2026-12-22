@@ -176,12 +176,8 @@
   margin-top: 14px;
   min-height: 23px;
 }
-.privacy a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--ink);
-}
 .privacy label {
+  margin-top: 12px;
   color: var(--ink);
 }
 .review-shell {

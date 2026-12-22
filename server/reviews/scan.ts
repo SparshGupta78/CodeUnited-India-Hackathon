@@ -15,6 +15,14 @@ type Hit = { quote: Span; clause: Span; mode: "yes" | "no" | "maybe" };
 type Rule = [RegExp, string, string];
 const products: Rule[] = [
   [
+    /वेबसाइट|वेबसाईट|संकेतस्थळ|இணையதளம்|வலைத்தளம்|வெப்சைட்|వెబ్[\s\u200c\u200d]*సైట్|ওয়েবসাইট|ওয়েবসাইট/gu,
+    "Website",
+    "Build the website",
+  ],
+  [/ब्लॉग|வலைப்பதிவு|பிளாக்|బ్లాగ్|ব্লগ/gu, "Blog", "Add a blog"],
+  [/ऐप|अॅप|செயலி|ஆப்|యాప్|অ্যাপ/gu, "App", "Build the app"],
+  [/लोगो(?!ं)|லோகோ|లోగో|লোগো/gu, "Logo", "Design the logo"],
+  [
     /\b(?:landing (?:website|page|site)|web\s?site|site|portfolio|online store|web shop|e-?commerce (?:store|site|website))\b/gi,
     "Website",
     "Build the website",
@@ -60,6 +68,10 @@ const features: Rule[] = [
     "Feature",
     "Add",
   ],
+  [/लॉग\s*इन|लॉगिन|உள்நுழைவு|லாகின்|లాగిన్|লগইন/gu, "Login", "Add login"],
+  [/भुगतान|पेमेंट|கட்டணம் செலுத்த|பேமெண்ட்|చెల్లింపు|పేమెంట్|পেমেন্ট/gu, "Payments", "Add online payments"],
+  [/बुकिंग|முன்பதிவு|బుకింగ్|বুকিং/gu, "Booking", "Add booking"],
+  [/संपर्क फॉर्म|संपर्क फ़ॉर्म|தொடர்பு படிவம்|సంప్రదింపు ఫారం|যোগাযোগ ফর্ম/gu, "Contact form", "Add contact form"],
 ];
 const pages =
   /\b(?:home(?:page)?|about(?: us)?|services|pricing|team|contact(?: us)?(?! form)|faq|shop|products|testimonials|portfolio|gallery|blog)\b/gi;
@@ -86,7 +98,7 @@ const distinct = <T>(list: T[]) => [...new Set(list)];
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 function clauses(source: string) {
-  return [...source.matchAll(/(?:[^\n.!?;]|\.(?=\d))+[.!?;]*/g)].flatMap(([raw], index, all) => {
+  return [...source.matchAll(/(?:[^\n.!?;।]|\.(?=\d))+[.!?;।]*/g)].flatMap(([raw], index, all) => {
     const line = raw.trim();
     if (!line || unsafe.test(line)) return [];
     return [span(source, all[index].index! + raw.indexOf(line), line)];
@@ -103,6 +115,9 @@ function classify(clause: string, index: number, end: number): Hit["mode"] {
   const after = clause.slice(end);
   if (
     negative.test(before) ||
+    /^\s*(?:नहीं|नही|नको|नाही|வேண்டாம்|தேவையில்லை|వద్దు|అక్కర్లేదు|লাগবে না|চাই না|দরকার নেই|\b(?:vendam|venaam|vadd?hu|vaddu|nako|lagbe na|chai na|lagbena)\b)/i.test(
+      after,
+    ) ||
     /^\s+(?:bilkul )?(?:nahi|nahin|nhi|mat)\b/i.test(after) ||
     /^\s+(?:(?:is|are|will be) )?(?:not (?:needed|required|included|wanted|necessary|in scope)|excluded|out of scope|unnecessary|isn’t|isn't|won't|won’t)\b/i.test(
       after,
@@ -115,7 +130,13 @@ function classify(clause: string, index: number, end: number): Hit["mode"] {
       .slice(0, index)
       .split(/,\s+(?:but |and )?(?=add|include|we need|please)/i)
       .pop()! + clause.slice(index).split(/,\s+(?:but |and )?(?=add|include|we need|please)/i)[0];
-  if (conditional.test(segment) || /^\s*if\b/i.test(clause) || /[?]$/.test(clause)) return "maybe";
+  if (
+    conditional.test(segment) ||
+    /शायद|कदाचित|बाद में|नंतर|பிறகு|ஒருவேளை|తర్వాత|బహుశా|পরে|হয়তো/.test(segment) ||
+    /^\s*if\b/i.test(clause) ||
+    /[?]$/.test(clause)
+  )
+    return "maybe";
   return "yes";
 }
 
@@ -205,9 +226,11 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
     });
     for (const hit of matches) {
       const literal = hit.quote.text;
-      const name = ["Deliverable", "Feature", "Form", "Payments", "Booking"].includes(label)
-        ? title(literal.toLowerCase())
-        : label;
+      const name =
+        /^[a-z]/i.test(literal) &&
+        ["Deliverable", "Feature", "Form", "Payments", "Booking"].includes(label)
+          ? title(literal.toLowerCase())
+          : label;
       const existing = tracks.find((t) => t.name === name);
       if (existing) existing.hits.push(hit);
       else {
@@ -222,7 +245,9 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
               ? "Support " + literal.replace(/^pay (for )?/i, "")
               : action === "Add" || action === "Create"
                 ? action + " " + literal
-                : label === "Website" && !/^(?:website|site|web site)$/i.test(literal)
+                : label === "Website" &&
+                    /^[a-z]/i.test(literal) &&
+                    !/^(?:website|site|web site)$/i.test(literal)
                   ? "Build the " + literal.toLowerCase()
                   : action;
         tracks.push({ field, name, value, hits: [hit] });
@@ -542,7 +567,12 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
     );
   }
 
-  const urgency = hits(unclearTime);
+  const urgency = [
+    ...hits(unclearTime),
+    ...hits(
+      /कल|अगले हफ्ते|पुढच्या आठवड्यात|उद्या|நாளை|அடுத்த வாரம்|రేపు|వచ్చే వారం|কালকে|আগামী সপ্তাহ|\b(?:naalaikku|adutha vaaram|repu|vachche vaaram|udya|agami soptaho)\b/giu,
+    ),
+  ];
   const calendar = hits(dates).filter((h) => /\d/.test(h.quote.text));
   const precise = calendar.filter(
     (h) => /\d{4}/.test(h.quote.text) && /\d{1,2}/.test(h.quote.text.replace(/\d{4}/, "")),
@@ -582,7 +612,15 @@ export function scan(source: string, suggestions: Suggestion[] = []) {
     );
   }
 
-  const budget = hits(amounts);
+  const amountsFound = hits(amounts);
+  const budget = [
+    ...amountsFound,
+    ...hits(
+      /(?:बजट|बजेट|பட்ஜெட்|బడ్జెట్|বাজেট)\s*[:=-]?\s*[\d०-९০-৯௦-௯౦-౯][\d०-९০-৯௦-௯౦-౯,]*(?:\.\d+)?\s*(?:k|हजार|हज़ार|लाख|ஆயிரம்|லட்சம்|వేలు|లక్షలు|হাজার|লাখ)?|₹\s*[०-९০-৯௦-௯౦-౯][०-९০-৯௦-௯౦-౯,]*/giu,
+    ).filter(
+      (h) => !amountsFound.some((b) => b.quote.start < h.quote.end && b.quote.end > h.quote.start),
+    ),
+  ];
   const vagueBudget = hits(
     /\b(cheap|affordable|low cost|low budget|budget[- ]friendly|inexpensive|reasonable price)\b/gi,
   );
