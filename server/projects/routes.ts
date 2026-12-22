@@ -4,11 +4,12 @@ import { Router, type Response } from "express";
 import type { Database } from "../core/database";
 import { requireAccount } from "../auth/sessions";
 import { HttpError, throttle } from "../core/http";
-import { analyze, stats } from "../reviews/service";
+import { analyze, checkProject, stats } from "../reviews/service";
 import type { ProjectInput } from "../../lib/projects";
 import { projectsFor, projectNotice } from "./repository";
 import { applyEdits } from "./editor";
 import {
+  aiCheckSchema,
   editorSchema,
   proposalSchema,
   replySchema,
@@ -72,6 +73,15 @@ export function projectRoutes(db: Database) {
         ),
       }),
     );
+  });
+  router.post("/:id/ai-check", throttle(8, 60_000), async (req, res) => {
+    const id = projectId.parse(req.params.id);
+    const { version } = aiCheckSchema.parse(req.body);
+    const projects = repo(res);
+    const prior = await projects.read(id, version);
+    if (prior.archived) throw new HttpError(409, "Restore this project before running an AI check.");
+    const review = await checkProject(prior.message, prior.review);
+    res.json(await projects.update(id, version, { review, ...stats(review) }));
   });
   router.post("/:id/replies", throttle(20, 60000), async (req, res) => {
     const id = projectId.parse(req.params.id);

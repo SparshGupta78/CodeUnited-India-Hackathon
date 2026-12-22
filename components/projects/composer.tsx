@@ -65,7 +65,7 @@ export default function Composer({ project, cancel }: { project?: Project; cance
     if (!title.trim()) return setError("Give this project a name.");
     if (error && (mode !== "draft" || message.length > limit)) return setError(error);
     if (mode === "ai" && (!ai || !consent))
-      return setError("Confirm permission to send the message to OpenAI.");
+      return setError("Confirm permission to send the message to Groq.");
     if (project?.review && !confirmed) {
       setReplace(true);
       return;
@@ -226,13 +226,9 @@ export default function Composer({ project, cancel }: { project?: Project; cance
                 {assisted ? (
                   <>
                     <p>
-                      OpenAI can check for details you may have missed. It may keep the message for up to
-                      30 days to check for misuse.{" "}
-                      <a
-                        href="https://developers.openai.com/api/docs/guides/your-data"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
+                      Groq checks the message for details you may have missed. It may temporarily keep
+                      messages to investigate errors or misuse.{" "}
+                      <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">
                         Data policy ↗
                       </a>
                     </p>
@@ -243,7 +239,7 @@ export default function Composer({ project, cancel }: { project?: Project; cance
                         checked={consent}
                         onChange={(e) => setConsent(e.target.checked)}
                       />
-                      Send this message to OpenAI for this review.
+                      Send this message to Groq for this review.
                     </label>
                   </>
                 ) : (

@@ -41,6 +41,8 @@ import Modal from "./modal";
 import { Breadcrumbs } from "./navigation/breadcrumbs";
 import type { Project, Analysis, Editor, Confirmation } from "@/lib/projects";
 import { useEditor } from "./projects/use-editor";
+import { AiCheckButton } from "./projects/ai-check";
+import { notify } from "./navigation/toasts";
 import { Pending } from "./loading";
 
 const tabs = ["Breakdown", "Brief", "Checklist", "Reply"] as const;
@@ -48,6 +50,7 @@ type Tab = (typeof tabs)[number];
 const icons = [ScanText, FileText, ListChecks, MessageSquare];
 type Props = {
   project: Project;
+  onChecked: (project: Project) => void;
   update: (result: Project) => void;
   onDirty: (dirty: boolean) => void;
   analysis: Analysis;
@@ -113,6 +116,7 @@ function ProjectTitle({ title, client }: Pick<Project, "title" | "client">) {
 export default function Review({
   project,
   analysis,
+  onChecked,
   onSaved,
   editRequest,
   confirm,
@@ -123,8 +127,20 @@ export default function Review({
   const [proposal, showProposal] = useState(false);
   const { original, mode } = analysis;
   const [tab, setTab] = useState<Tab>("Breakdown");
-  const { rows, setRows, list, setList, tone, setTone, format, setFormat, state, error, flush } =
-    useEditor(project.id, project.version, analysis.editor, onSaved);
+  const {
+    rows,
+    setRows,
+    list,
+    setList,
+    tone,
+    setTone,
+    format,
+    setFormat,
+    state,
+    error,
+    flush,
+    acceptCheck,
+  } = useEditor(project.id, project.version, analysis.editor, onSaved);
   const [editing, edit] = useState("");
   const [manualSection, setManualSection] = useState(false);
   const [selection, select] = useState<Location | null>(null);
@@ -207,22 +223,22 @@ export default function Review({
       },
     });
   }
+  function addQuestions(prompts: string[]) {
+    const entries = prompts.map((prompt) => ({
+      key: "manual-" + crypto.randomUUID(),
+      priority: 7,
+      prompt,
+      reason: "Added by you",
+      selected: true,
+      added: true,
+    }));
+    setList((old) => [...old, ...entries]);
+  }
   function addItem() {
     if (!addition.trim()) return;
-    const id = "manual-" + crypto.randomUUID();
-    if (adding === "question")
-      setList((old) => [
-        ...old,
-        {
-          key: id,
-          priority: 7,
-          prompt: addition.trim(),
-          reason: "Added by you",
-          selected: true,
-          added: true,
-        },
-      ]);
-    else
+    if (adding === "question") addQuestions([addition.trim()]);
+    else {
+      const id = "manual-" + crypto.randomUUID();
       setRows((old) => [
         ...old,
         {
@@ -236,6 +252,7 @@ export default function Review({
           task: adding === "task",
         },
       ]);
+    }
     setAdding(null);
     setAddition("");
   }
@@ -390,7 +407,27 @@ export default function Review({
             showProposal(true);
             window.scrollTo(0, 0);
           }}
-        />
+        >
+          <AiCheckButton
+            project={project}
+            source={source}
+            disabled={state !== "Saved"}
+            questions={list}
+            checked={(result) => {
+              acceptCheck(result.version);
+              onChecked(result);
+            }}
+            add={(prompts) => {
+              addQuestions(prompts);
+              switchTab("Reply");
+              notify(
+                prompts.length === 1
+                  ? "Question added to your reply."
+                  : prompts.length + " questions added to your reply.",
+              );
+            }}
+          />
+        </ProjectActions>
       </header>
       {partial && (
         <p className="notice" role="alert">

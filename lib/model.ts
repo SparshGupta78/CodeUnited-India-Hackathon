@@ -29,7 +29,12 @@ export type Finding = {
   answered?: boolean;
   issue?: Issue;
 };
-export type Suggestion = { field: Field; quote: string; status: "Confirmed" | "Unclear" };
+export type Suggestion = {
+  field: Field;
+  quote: string;
+  status: "Confirmed" | "Unclear";
+  question?: string;
+};
 export const limit = 10_000;
 export const unknownValue = "To be confirmed";
 

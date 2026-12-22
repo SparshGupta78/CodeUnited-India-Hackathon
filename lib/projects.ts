@@ -1,11 +1,17 @@
 import type { Entry, Format, Question, Tone } from "./draft";
-import type { Finding } from "./model";
+import type { Finding, Suggestion } from "./model";
 
 export type Account = { id: string; name: string; email: string };
 export type Session = { user: Account | null; ai: boolean };
 export type Editor = { rows: Entry[]; list: Question[]; tone: Tone; format: Format };
+export type AiCheck = {
+  checkedAt: string;
+  sourceLength: number;
+  items: Suggestion[];
+};
 export type Analysis = {
   thread?: string;
+  aiCheck?: AiCheck;
   mode: "Standard" | "AI assisted" | "Partial";
   original: Finding[];
   editor: Editor;

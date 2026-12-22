@@ -20,7 +20,7 @@ export function api(db: Database) {
   });
   router.get("/session", async (req, res) => {
     const user = await identify(db, req);
-    res.json({ user, ai: !!env.OPENAI_API_KEY });
+    res.json({ user, ai: !!env.GROQ_API_KEY });
   });
   // A preview does not create a project or invoke an external service.
   router.post("/preview", throttle(12, 60_000), (req, res) => {

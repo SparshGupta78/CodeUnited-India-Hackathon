@@ -77,5 +77,22 @@ export function useEditor(id: string, initialVersion: number, initial: Editor, o
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [flush]);
-  return { rows, setRows, list, setList, tone, setTone, format, setFormat, state, error, flush };
+  // An AI check saves a new version without replacing the editor's local state.
+  const acceptCheck = (version: number) => {
+    revision.current = version;
+  };
+  return {
+    rows,
+    setRows,
+    list,
+    setList,
+    tone,
+    setTone,
+    format,
+    setFormat,
+    state,
+    error,
+    flush,
+    acceptCheck,
+  };
 }

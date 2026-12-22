@@ -11,8 +11,8 @@ const settings = z.object({
   HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   APP_ORIGIN: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).default(""),
-  OPENAI_API_KEY: z.string().trim().default(""),
-  OPENAI_MODEL: z.string().trim().min(1).default("gpt-4.1-mini"),
+  GROQ_API_KEY: z.string().trim().default(""),
+  GROQ_MODEL: z.string().trim().min(1).default("qwen/qwen3.8-27b"),
 });
 export const env = settings.parse(process.env);
 export const origin = env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : "";

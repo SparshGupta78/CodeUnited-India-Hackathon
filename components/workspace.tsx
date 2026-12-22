@@ -202,6 +202,18 @@ export default function Workspace({ children }: { children: ReactNode }) {
                 conflicting detail before you quote.
               </p>
             </details>
+            {session?.ai && (
+              <details>
+                <summary>
+                  Check a project with AI <ChevronDown size={16} />
+                </summary>
+                <p>
+                  Open a reviewed project and select AI check next to History. Preview the conversation,
+                  give permission and run the check. Choose any suggested questions to add to your reply.
+                  You can reopen the results or check again after your client replies.
+                </p>
+              </details>
+            )}
             <details>
               <summary>
                 Edit the brief and checklist <ChevronDown size={16} />

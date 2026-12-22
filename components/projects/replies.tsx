@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { History, MessagesSquare, FileSignature } from "lucide-react";
 import { api, describe } from "@/lib/api";
 import { cleanThread } from "@/lib/intake";
@@ -71,7 +71,12 @@ export function PasteReply({
   );
 }
 
-export function ProjectActions({ project, disabled, proposal }: ToolProps & { proposal: () => void }) {
+export function ProjectActions({
+  project,
+  disabled,
+  proposal,
+  children,
+}: ToolProps & { proposal: () => void; children: ReactNode }) {
   const [visible, open] = useState(false);
   const entries = project.history?.slice().reverse() || [];
   const latest = entries[0];
@@ -90,6 +95,7 @@ export function ProjectActions({ project, disabled, proposal }: ToolProps & { pr
   return (
     <>
       <div className="project-actions">
+        {children}
         <button type="button" className="text-btn" onClick={() => open(true)}>
           <History size={16} />
           History

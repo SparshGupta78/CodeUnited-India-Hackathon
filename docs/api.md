@@ -22,15 +22,16 @@ The browser uses same-origin JSON over `/api`. Send `Content-Type: application/j
 
 ## Follow-ups and proposals
 
-| Method | Path                         | Purpose                                                                                                                  |
-| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/api/projects/:id/share`    | Send `{version}` to share a snapshot of 1–30 selected questions. Returns a token and expiry once.                        |
-| DELETE | `/api/projects/:id/share`    | Close the open link with an empty object.                                                                                |
-| GET    | `/api/share/:token`          | Public question strings only. Unavailable links return 410.                                                              |
-| POST   | `/api/share/:token`          | Send `{answers: string[]}` in question order. Empty strings skip a question. Each answer is limited to 1,000 characters. |
-| POST   | `/api/projects/:id/replies`  | Send `{version, text}` to append a follow-up and receive the updated review and history.                                 |
-| GET    | `/api/projects/:id/activity` | Check the current version and latest notification before refreshing the open review.                                     |
-| PUT    | `/api/projects/:id/proposal` | Save `{version, proposal}` with the owner's estimates and payment percentages.                                           |
+| Method | Path                         | Purpose                                                                                                                                 |
+| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/projects/:id/share`    | Send `{version}` to share a snapshot of 1–30 selected questions. Returns a token and expiry once.                                       |
+| DELETE | `/api/projects/:id/share`    | Close the open link with an empty object.                                                                                               |
+| GET    | `/api/share/:token`          | Public question strings only. Unavailable links return 410.                                                                             |
+| POST   | `/api/share/:token`          | Send `{answers: string[]}` in question order. Empty strings skip a question. Each answer is limited to 1,000 characters.                |
+| POST   | `/api/projects/:id/ai-check` | Send `{version, consent: true}` to check the saved conversation. Returns the updated project with the new version and `review.aiCheck`. |
+| POST   | `/api/projects/:id/replies`  | Send `{version, text}` to append a follow-up and receive the updated review and history.                                                |
+| GET    | `/api/projects/:id/activity` | Check the current version and latest notification before refreshing the open review.                                                    |
+| PUT    | `/api/projects/:id/proposal` | Save `{version, proposal}` with the owner's estimates and payment percentages.                                                          |
 
 Each share has a seven-day expiry. The project stores only a token digest and question snapshot. The public submission uses one conditional MongoDB update to check the current version, active link, expiry and archive state, save the review, add the revision, create the notification and close the link. Link creation and revocation do not change the editor version. Client answer pages send no project metadata, account names, task lists or private notes.
 

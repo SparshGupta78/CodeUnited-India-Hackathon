@@ -25,15 +25,15 @@ Use the npm scripts to run both Next.js and Express on one port. Running Next.js
 
 The private configuration file is `server/.env`. If it is missing in a fresh checkout, copy `server/.env.example` to `server/.env`. Environment variables set by the host take precedence. Restart the server after editing the configuration.
 
-| Setting          | Purpose                                                                                                                 |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `MONGODB_URI`    | MongoDB connection string including the database name                                                                   |
-| `HOST`, `PORT`   | Listening interface and port, defaulting to `127.0.0.1` and `3000`                                                      |
-| `APP_ORIGIN`     | Public origin such as `https://briefready.example.com` when using a reverse proxy. Leave blank for direct local access. |
-| `OPENAI_API_KEY` | Optional server-only OpenAI API credential. Leave blank for Standard review.                                            |
-| `OPENAI_MODEL`   | Responses API model supporting structured output, defaulting to `gpt-4.1-mini`                                          |
+| Setting        | Purpose                                                                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`  | MongoDB connection string including the database name                                                                                  |
+| `HOST`, `PORT` | Listening interface and port, defaulting to `127.0.0.1` and `3000`                                                                     |
+| `APP_ORIGIN`   | Public origin such as `https://briefready.example.com` when using a reverse proxy. Leave blank for direct local access.                |
+| `GROQ_API_KEY` | Optional server-only Groq API key. Leave blank to offer Standard review only.                                                          |
+| `GROQ_MODEL`   | A Groq model supporting [strict structured outputs](https://console.groq.com/docs/structured-outputs). Defaults to `qwen/qwen3.8-27b`. |
 
-Standard review requires no AI credentials or model installation. To enable optional assistance, set `OPENAI_API_KEY` in `server/.env`, restart and reload the workspace. Keep secrets out of Git and client-exposed environment variables.
+Standard review requires no AI credentials or model installation. To enable optional assistance, set `GROQ_API_KEY` in `server/.env`, restart and reload the workspace. Keep secrets out of Git and client-exposed environment variables.
 
 ## Workflow
 
@@ -61,7 +61,7 @@ Signed-in users see temporary toasts for saved drafts, reviews, client answers, 
 - `server/core/` handles configuration, MongoDB, error mapping and HTTP guards. Express mounts the API before the Next.js handler.
 - `server/auth/` handles registration, Argon2id password verification and opaque HTTP-only sessions. Session tokens are stored as digests in MongoDB with a seven-day expiry. Logout invalidates the active token.
 - `server/projects/` validates input with Zod and scopes each query to the current account. Version checks prevent stale overwrites. The editor sends changes separately from server-owned source evidence.
-- `server/reviews/` contains the standard English-language analyzer and the optional OpenAI API adapter. Source positions are verified against the exact input. Unsupported AI-only findings remain open for human review.
+- `server/reviews/` contains the standard analyzer and the optional Groq API adapter. Source positions are verified against the exact input. Unsupported AI-only findings remain open for human review.
 - `tests/` and `e2e/` contain synthetic test fixtures and automated checks. No fixtures are seeded into the app.
 - [API reference](docs/api.md) describes the endpoints and stored records. [Artwork notes](docs/artwork.md) explain the gradient pattern and scroll effect. Fonts come from Fontsource and icons from Lucide.
 
@@ -69,7 +69,9 @@ Signed-in users see temporary toasts for saved drafts, reviews, client answers, 
 
 The server stores project messages, findings and edits in MongoDB until the owner deletes the project. Archiving keeps the data. Keep sensitive information out of client requests. Standard review uses rules on the server. It can miss unusual phrasing, domain-specific work and decisions made in other conversations. Reviewing common English and Hinglish phrases uses pattern matching. Select the sender to omit from a pasted conversation and verify the cleaned text. Speech input is optional and depends on the browser. Skipping a question leaves it open. Definite client answers update readiness, while uncertain replies stay open.
 
-Only a consented AI review sends the message to OpenAI. The adapter requests structured output with storage disabled and a 12-second timeout. A provider failure returns a labelled partial review. See [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) for provider retention. No local model is downloaded.
+An AI-assisted first review sends the client message to Groq with consent. From a reviewed project, select **AI check** beside History to inspect the saved conversation and give permission for a separate check. Each check saves the latest report, leaving edits, tasks, existing questions and proposals intact. Select suggested questions and choose **Add to reply** to put them in the editable draft. New replies make the previous report out of date until you check again.
+
+The adapter requests structured output with a 12-second timeout. If Groq is unavailable, a first review falls back to an editable partial review, and a failed workspace check leaves the last report intact. See [Groq’s data policy](https://console.groq.com/docs/your-data) for retention and data controls. No local model is downloaded.
 
 ## Checks and production
 
@@ -79,5 +81,7 @@ npm start
 ```
 
 `npm run check` runs TypeScript, Vitest, an optimized Next.js build and Playwright. The browser suite uses Google Chrome, a temporary server on port 3118 and the separate local `briefready_e2e` database. Test accounts and their records are removed after the suite. Provider tests use mocked replies. Set `CHROME_CHANNEL` to another installed Playwright channel if necessary. For formatting use `npm run format:check`.
+
+To test live AI checks after building, run `npm run test:e2e` with `BRIEFREADY_TEST_GROQ=1` and a configured Groq key. This opt-in run sends a synthetic enquiry to Groq and uses your API quota. Leave the flag unset for normal tests.
 
 For production use `npm run build` followed by `npm start` on a persistent Node.js host. Stop the development server first when using the same port. Configure HTTPS, an explicit public origin, database access controls, backups and secrets on the host. Authentication supports password registration and sign-in. Email verification and password recovery are outside this build. The rate limiter is per process, so deployments with multiple replicas need a shared rate-limit store.

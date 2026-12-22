@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fields, limit } from "../../lib/model";
 
 export const version = z.int().positive();
+export const aiCheckSchema = z.strictObject({ version, consent: z.literal(true) });
 export const projectId = z.uuid("This project link is incomplete. Open it from My projects.");
 const title = z.string().trim().min(1, "Name your project.").max(100);
 const client = z.string().trim().max(100);
@@ -18,7 +19,7 @@ export const requestSchema = z
     if (data.mode !== "draft" && !data.message.trim())
       ctx.addIssue({ code: "custom", message: "Enter the client message." });
     if (data.mode === "ai" && data.consent !== true)
-      ctx.addIssue({ code: "custom", message: "Confirm permission to send this message to OpenAI." });
+      ctx.addIssue({ code: "custom", message: "Confirm permission to send this message to Groq." });
   });
 export const updateSchema = z.strictObject({ version, request: requestSchema });
 export const metaSchema = z

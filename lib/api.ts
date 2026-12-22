@@ -46,6 +46,8 @@ async function request<T>(
   return body as T;
 }
 export const api = {
+  aiCheck: (id: string, version: number, consent: boolean) =>
+    request<Project>("/projects/" + encodeURIComponent(id) + "/ai-check", "POST", { version, consent }),
   share: (id: string, version: number) =>
     request<{ token: string; expires: string }>("/projects/" + id + "/share", "POST", { version }),
   closeShare: (id: string) => request<void>("/projects/" + id + "/share", "DELETE", {}),

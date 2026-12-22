@@ -95,6 +95,7 @@ export default function ProjectView({ id }: { id: string }) {
         }}
         project={project}
         analysis={project.review}
+        onChecked={setProject}
         onSaved={(editor, version) =>
           setProject((prev) =>
             prev?.review ? { ...prev, version, review: { ...prev.review, editor } } : prev,

@@ -6,11 +6,10 @@ const message = "Build a website.";
 const item = { field: "Deliverables", status: "Confirmed", quote: "website" };
 const response = (text: string) =>
   Response.json({
-    status: "completed",
-    output: [{ type: "message", content: [{ type: "output_text", text }] }],
+    choices: [{ finish_reason: "stop", message: { role: "assistant", content: text } }],
   });
 
-test("20 malformed responses, rate limits and deadlines trigger the failure path", async () => {
+test("malformed responses, rate limits and deadlines trigger the failure path", async () => {
   const mock = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 429 }))
@@ -29,5 +28,7 @@ test("consent and verbatim quotes are required", async () => {
     .mockResolvedValue(response(JSON.stringify({ items: [item, { ...item, quote: "five pages" }] })));
   vi.stubGlobal("fetch", mock);
   expect(await extract(message, "test")).toEqual([item]);
-  expect(JSON.parse(mock.mock.calls[0][1].body).store).toBe(false);
+  const body = JSON.parse(mock.mock.calls[0][1].body);
+  expect(body.messages.at(-1)).toEqual({ role: "user", content: message });
+  expect(body).not.toHaveProperty("store");
 });

@@ -213,6 +213,16 @@ test("owner isolation, stale updates, consent and validation", async ({ page, re
   expect((await request.patch(path, { data: { version: 1, title: "Edited" } })).status()).toBe(200);
   expect((await request.patch(path, { data: { version: 1, title: "Stale" } })).status()).toBe(409);
   expect((await request.patch(path, { data: { version: 2, ownerId: "other" } })).status()).toBe(400);
+  const endpoint = path + "/ai-check";
+  const consented = { version: 2, consent: true };
+  expect((await page.request.post(endpoint, { data: consented })).status()).toBe(404);
+  expect((await request.post(endpoint, { data: { version: 2, consent: false } })).status()).toBe(400);
+  expect(
+    (await request.post(endpoint, { data: { ...consented, message: "Different message" } })).status(),
+  ).toBe(400);
+  expect((await request.post(endpoint, { data: { ...consented, version: 1 } })).status()).toBe(409);
+  expect((await request.post(endpoint, { data: consented })).status()).toBe(503);
+  expect((await (await request.get(path)).json()).version).toBe(2);
   const data = { title: "private", client: "", message: "hello", mode: "ai" };
   expect((await request.post("/api/projects", { data })).status()).toBe(400);
   expect((await request.post("/api/projects", { data: { ...data, consent: true } })).status()).toBe(503);
@@ -237,6 +247,67 @@ test("owner isolation, stale updates, consent and validation", async ({ page, re
   ).toBe(403);
   expect((await request.post("/api/auth/logout", { data: {} })).status()).toBe(204);
   expect((await request.get(path)).status()).toBe(401);
+});
+
+test("AI check saves a Groq report and adds only chosen questions to the reply @groq", async ({
+  page,
+}) => {
+  test.setTimeout(75000);
+  await signUp(page.request);
+  const project = await submit(
+    page.request,
+    "Bakery website",
+    "Hi, we need a bakery website by 15 March 2027. Budget is ₹35,000. Customers should pay through Razorpay. No login or account pages, please. Customers must sign in to see past orders. Regular customers should get every sixth cake free, but we haven’t decided whether cancelled orders count. We’ll send photos later. Can you include unlimited revisions?",
+  );
+  const path = "/api/projects/" + project.id;
+  const read = async () => (await page.request.get(path)).json();
+  await page.goto("/workspace/" + project.id);
+  await tab(page, "Checklist").click();
+  await page
+    .getByRole("checkbox", { name: /^Complete / })
+    .first()
+    .check();
+  await saved(page);
+  const before = await read();
+  await button(page, "AI check").click();
+  const run = button(page, "Run AI check");
+  await expect(run).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Send this conversation to Groq/ }).check();
+  const resume = await pauseRequest(page, "**" + path + "/ai-check");
+  const response = page.waitForResponse((r) => r.url().endsWith(path + "/ai-check"));
+  await run.click();
+  try {
+    await expect(page.locator(".ai-confirm[aria-busy=true] .primary")).toBeDisabled();
+  } finally {
+    resume();
+  }
+  expect((await response).status()).toBe(200);
+  const after = await read();
+  expect(after.review.editor).toEqual(before.review.editor);
+  expect(after.review.original).toEqual(before.review.original);
+  expect(after.review.aiCheck.items.length).toBeGreaterThan(0);
+  for (const item of after.review.aiCheck.items) expect(project.message).toContain(item.quote);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".ai-results")).toBeVisible();
+  await expect(button(page, "Add to reply")).toBeDisabled();
+  const first = dialog.getByRole("checkbox").first();
+  const prompt = await first.evaluate((el) => el.parentElement!.textContent!.trim());
+  await first.check();
+  await button(page, "Add to reply").click();
+  await expect(tab(page, "Reply")).toHaveAttribute("aria-selected", "true");
+  await saved(page);
+  const updated = await read();
+  expect(updated.review.editor.list.length).toBe(before.review.editor.list.length + 1);
+  expect(updated.review.editor.list.at(-1)).toMatchObject({ prompt, selected: true });
+  await page.reload();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await button(page, "AI check").click();
+  await expect(dialog).toContainText("In reply");
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+  await button(page, "Check again").click();
+  await expect(run).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect((await read()).review.aiCheck).toEqual(after.review.aiCheck);
 });
 
 test("search, rename, archive, restore, rerun and delete", async ({ page }) => {
